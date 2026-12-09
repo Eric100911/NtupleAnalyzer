@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "provenance": {
+    "source": "joint_mass_ctau.synthetic_calibration",
+    "purpose": "software closure only",
+    "warning": "SYNTHETIC TOY FIXTURE ONLY. Not derived from MC or data; forbidden for real-data joint fits."
+  },
+  "ctau_range": [
+    -0.15,
+    0.4
+  ],
+  "prompt_model": "double_gaussian",
+  "lifetime": {
+    "jpsi1": {
+      "mean": 0.0,
+      "sigma": 0.006,
+      "sigma2": 0.012,
+      "fraction": 0.8,
+      "tau": 0.045,
+      "comb_mean": -0.001,
+      "comb_sigma": 0.012,
+      "comb_tau": 0.07,
+      "comb_prompt_fraction": 0.35,
+      "fake_mean": -0.003,
+      "fake_sigma": 0.022,
+      "fake_tau": 0.085,
+      "fake_positive_fraction": 0.6
+    },
+    "jpsi2": {
+      "mean": 0.0003,
+      "sigma": 0.007,
+      "sigma2": 0.014,
+      "fraction": 0.8,
+      "tau": 0.06,
+      "comb_mean": -0.001,
+      "comb_sigma": 0.014,
+      "comb_tau": 0.08,
+      "comb_prompt_fraction": 0.44999999999999996,
+      "fake_mean": -0.003,
+      "fake_sigma": 0.024999999999999998,
+      "fake_tau": 0.095,
+      "fake_positive_fraction": 0.6
+    },
+    "phi": {
+      "mean": 0.0006,
+      "sigma": 0.008,
+      "sigma2": 0.016,
+      "fraction": 0.8,
+      "tau": 0.075,
+      "comb_mean": -0.001,
+      "comb_sigma": 0.016,
+      "comb_tau": 0.09000000000000001,
+      "comb_prompt_fraction": 0.55,
+      "fake_mean": -0.003,
+      "fake_sigma": 0.027999999999999997,
+      "fake_tau": 0.10500000000000001,
+      "fake_positive_fraction": 0.6
+    }
+  },
+  "parameters": {},
+  "mass_shape": {
+    "fixed": "all"
+  }
+}

@@ -1,0 +1,6 @@
+workflow: mc-rebuild
+options:
+  raw-base: /home/storage29/users/chiwang/JpsiJpsiPhi/analysis/Efficiency/v06_all_subprocesses_20261108/transfer
+  samples: [TPS, DPS_1, DPS_2_CS, DPS_2_G, SPS_CS, SPS_G]
+  jobs: 1
+  output-dir: analysis_outputs/jjp_ctau/mc_rebuild

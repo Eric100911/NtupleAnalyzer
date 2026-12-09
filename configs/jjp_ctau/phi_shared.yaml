@@ -1,0 +1,6 @@
+workflow: lifetime-fit
+options:
+  input-dir: analysis_outputs/jjp_ctau/data_shared
+  objects: [Phi]
+  allow-exploratory: true
+  output-dir: analysis_outputs/jjp_ctau/phi_lifetime_shared

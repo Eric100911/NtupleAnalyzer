@@ -1,0 +1,4 @@
+workflow: phi-mass-independent
+options:
+  baseline-dir: analysis_outputs/jjp_ctau/data_shared/Phi
+  output-dir: analysis_outputs/jjp_ctau/phi_mass_independent

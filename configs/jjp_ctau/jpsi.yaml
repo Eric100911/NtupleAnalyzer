@@ -1,0 +1,6 @@
+workflow: mass-ctau-check
+options:
+  input: ../jjp_data_selected.root
+  bootstrap: 240
+  workers: 12
+  output-dir: analysis_outputs/jjp_ctau/jpsi_mass_ctau

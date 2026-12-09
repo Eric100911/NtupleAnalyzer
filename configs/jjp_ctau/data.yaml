@@ -1,0 +1,8 @@
+workflow: mass-binned
+options:
+  input: ../jjp_data_selected.root
+  tree: selected
+  objects: [Jpsi_1, Jpsi_2, Phi]
+  object-edges:
+    - Phi=-0.05,-0.03,-0.02,-0.015,-0.01,-0.0075,-0.005,-0.0025,0,0.0025,0.005,0.0075,0.01,0.015,0.02,0.03,0.05,0.075,0.1,0.15,0.2,0.3,0.5
+  output-dir: analysis_outputs/jjp_ctau/data_shared

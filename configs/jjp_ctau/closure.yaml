@@ -1,0 +1,5 @@
+workflow: closure
+options:
+  mode: 6d
+  seed: 2026111901
+  output-dir: analysis_outputs/jjp_ctau/closure

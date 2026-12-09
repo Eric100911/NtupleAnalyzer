@@ -1,0 +1,9 @@
+workflow: joint-fit
+options:
+  toy: true
+  mode: 6d
+  calibration: configs/jjp_ctau/toy_calibration.json
+  toy-counts: configs/jjp_ctau/toy_counts_6d.json
+  compare-modes: true
+  skip-plots: true
+  output-dir: analysis_outputs/jjp_ctau/joint_toy

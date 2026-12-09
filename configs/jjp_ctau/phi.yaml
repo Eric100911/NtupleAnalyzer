@@ -1,0 +1,5 @@
+workflow: phi-lifetime-comparison
+options:
+  independent: analysis_outputs/jjp_ctau/phi_mass_independent/fit_summary.json
+  shared: analysis_outputs/jjp_ctau/phi_lifetime_shared/lifetime_fits.json
+  output-dir: analysis_outputs/jjp_ctau/phi_lifetime_independent

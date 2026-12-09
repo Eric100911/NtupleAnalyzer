@@ -1,0 +1,4 @@
+workflow: mc-ctau
+options:
+  manifest: analysis_outputs/jjp_ctau/mc_rebuild/selected_manifest.json
+  output-dir: analysis_outputs/jjp_ctau/mc

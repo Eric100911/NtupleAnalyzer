@@ -1,0 +1,9 @@
+{
+  "workflow": "jpsi-lifetime-comparison",
+  "config_path": "/home/storage29/users/chiwang/JpsiJpsiPhi/analysis/Efficiency/NtupleAnalyzer-jjp-ctau-refactor/configs/jjp_ctau/jpsi_lifetime.yaml",
+  "working_directory": "/home/storage29/users/chiwang/JpsiJpsiPhi/analysis/Efficiency/NtupleAnalyzer-jjp-ctau-refactor",
+  "options": {
+    "input_dir": "analysis_outputs/jjp_ctau/jpsi_mass_ctau_crosscheck",
+    "output": "analysis_outputs/jjp_ctau/jpsi_mass_ctau_crosscheck/jpsi_lifetime_comparison.json"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "sss_PPP": 500,
+  "sss_PPN": 500,
+  "sss_PNP": 500,
+  "sss_PNN": 500,
+  "sss_NPP": 500,
+  "sss_NPN": 500,
+  "sss_NNP": 500,
+  "sss_NNN": 500,
+  "ssb": 540,
+  "sbs": 570,
+  "bss": 600,
+  "sbb": 630,
+  "bsb": 660,
+  "bbs": 690,
+  "bbb": 720
+}
