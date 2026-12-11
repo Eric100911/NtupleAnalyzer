@@ -8,13 +8,16 @@ import subprocess
 import sys
 import time
 import uuid
-from .config import STAGES,stage_config,write_if_changed
+from .config import MASS_LIFETIME_STAGES,STAGES,stage_config,write_if_changed
 
-ALIASES={'training':'train','plots':'plot','correction':'correct'}
+ALIASES={'training':'train','plots':'plot','correction':'correct','mass-lifetime':'mass-lifetime-plots'}
 DEFAULT_DEPS={'features':[],'select':[],'reweight':['features'],'train':['reweight'],'score':['train'],'templates':['score'],'fit':['templates'],'observable-fit':['fit'],'plot':['observable-fit'],'efficiency':[],'acceptance':['efficiency'],'maps':['acceptance'],'correct':['fit','maps'],'validation':['plot']}
 
 def adapter(stage):
-    domain='efficiency' if stage in ('efficiency','acceptance','maps','correct','validation') else 'classifier'
+    if stage in MASS_LIFETIME_STAGES:
+        domain = 'mass_lifetime'
+    else:
+        domain = 'efficiency' if stage in ('efficiency','acceptance','maps','correct','validation') else 'classifier'
     return importlib.import_module('.adapters.'+domain,__package__)
 
 def stage_dir(config, stage): return Path(config['run_dir'])/'stages'/stage
@@ -27,7 +30,7 @@ def spec(stage,config):
     for output in value['outputs']:
         path=Path(output)
         if path.is_absolute() or '..' in path.parts: raise ValueError('Stage output must be relative: '+str(output))
-    value.setdefault('dependencies',DEFAULT_DEPS[stage])
+    value.setdefault('dependencies',DEFAULT_DEPS.get(stage, []))
     return value
 
 def graph(config,target):

@@ -1,103 +1,105 @@
-# JJP mass–cτ analysis package
+# JJP mass–lifetime analysis
 
-This package organizes the selected-data and reconstructed-MC cτ studies behind python3 -m scripts.jjp_ctau. It preserves the signed beamSpotV cτ, candidate selection and pT-based J/ψ ordering. Workflow-specific fit models remain distinct, with shared helpers for selected-ntuple access, binning, plotting and configuration.
+The workflow fits selected J/ψ + J/ψ + φ candidates. The nominal
+all-prompt yield is `sss_PPP` from the 6D fit. The 3D `sss` yield is inclusive
+in lifetime, and the 5D `sss_PP` yield requires two prompt J/ψ mesons and is
+inclusive in φ origin. The single-resonance extractions provide inputs for
+one-dimensional lifetime studies.
 
-The modules are grouped by function:
+## Selected events
 
-| Directory | Contents |
-|---|---|
-| io/ and binning.py | Selected scalar ntuple access, candidate ordering and signed-cτ bin assignment. |
-| mass/ | Shared-shape mass fits and independent φ mass-shape fits using the established RooFit models. |
-| lifetime/ | Finite-bin lifetime models, mass-extracted yield fits, explicit control prefits, the J/ψ lifetime comparison and joint fitter. |
-| studies/ | Raw cτ distributions, J/ψ mass–cτ cross-check and φ sideband/binning studies. |
-| mc/ | Selected-MC rebuild, subprocess comparisons, kinematics and truth audits. |
-| plotting/ | Density helpers and φ mass projection reports. |
-| validation/ | Synthetic lifetime calibration and 3D/5D/6D closure. |
+Configure `inputs.selected_data` with the path to an existing scalar ROOT
+sample and its tree name (default `selected`). The shared reader accepts
+`sel_`-prefixed and unprefixed observable branches. It loads only the
+columns requested by each fit and orders the J/ψ slots by stored pT, keeping
+their paired observables together. Equal pT retains stored order.
 
-## Unified command interface
+For raw input, configure `inputs.raw_data` and `inputs.data_selection_manifest`
+so the workflow runs `select`. The selector uses the existing best-candidate
+algorithm on `X_data` or `mkcands/X_data`. It writes the selected event identity,
+candidate index, `jpsi_swapped`, and `mass`, `pt`, `px`, `py`, `pz`, `ctau`,
+and `ctauErr` for each resonance. The decay lengths are signed transverse
+beamspot cτ in cm.
 
-Commands accept their workflow-specific argparse options. A workflow-matched YAML file can be supplied using --config. Run commands from the repository root so relative input and output paths resolve consistently. Explicit command-line values override configuration values.
+All fits apply the three mass domains. Binned mass fits also apply the target
+resonance's signed-cτ binning. The 3D fit uses masses, the 5D fit adds the two
+J/ψ decay lengths, and the 6D fit also adds the φ decay length. The 5D and 6D
+fits apply the calibration's lifetime domain to the included resonances.
+The current joint likelihood does not condition on `ctauErr`.
 
-~~~bash
+## Run with Make
+
+Copy the [example configuration](../../configs/analysis/jjp_mass_lifetime.example.yaml)
+and set the selected input and run directory. Paths are relative to the
+configuration file. From the repository root, run:
+
+```bash
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+config=/path/to/analysis.yaml
+python3 -m ntuple_analyzer --config "$config" plan --target mass-lifetime-plots
+make CONFIG="$config" JOBS=2 mass-lifetime-plots
+```
 
-# Extract single-resonance yields using shared mass shapes
-python3 -m scripts.jjp_ctau mass-binned \
-  --input ../jjp_data_selected.root --tree selected \
-  --objects Jpsi_1 Jpsi_2 Phi \
-  --output-dir analysis_outputs/jjp_ctau/data_shared
+| Target | Numerical inputs and products |
+|---|---|
+| `mass-binned` | Configured shared RooFit mass extractions under each resonance's directory. Optional `phi_independent` uses the 22-bin φ shared extraction, or an explicit `phi_baseline_dir`. Optional `jpsi_analytic` saves both slot fits and the paired bootstrap for leading, subleading, and stacked J/ψ studies. |
+| `lifetime-fit` | Shared mass-extracted yields and their covariance, with optional independent comparisons. The four finite-domain models are `g_exp`, `g_2exp`, `dg_exp`, and `dg_2exp`. |
+| `joint-fit` | Selected events and the applicable calibration. Saves `fit_result.json` with convergence, yields and covariance, and `curves.npz` with observations, projections, component curves, and residuals. |
+| `mass-lifetime-plots` | Figures from saved products. Use `true` for products from the current run or supply explicit paths to reuse saved products. |
 
-# Extract φ yields using independent per-bin mass shapes
-python3 -m scripts.jjp_ctau phi-mass-independent \
-  --baseline-dir analysis_outputs/jjp_ctau/phi_shared/Phi \
-  --output-dir analysis_outputs/jjp_ctau/phi_mass_independent
+Each stage writes to `RUN/stages/<target>`. A repeated run skips completed
+stages. Changing the plot caption or restoring a missing figure reruns the
+plot stage. Removing a fit product reruns the stage that creates it and any
+dependent stages. The fit diagnostics retain covariance, boundary and
+goodness-of-fit information for interpretation.
 
-# Compare mass-extracted yields for leading, subleading and stacked J/ψ
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -m scripts.jjp_ctau mass-ctau-check \
-  --input ../jjp_data_selected.root \
-  --output-dir analysis_outputs/jjp_ctau/jpsi_mass_ctau_crosscheck \
-  --bootstrap 240 --workers 12
+### Joint-fit categories
 
-# Fit all four lifetime models to the shared and independent J/ψ extractions
-python3 -m scripts.jjp_ctau jpsi-lifetime-comparison \
-  --input-dir analysis_outputs/jjp_ctau/jpsi_mass_ctau_crosscheck \
-  --output analysis_outputs/jjp_ctau/jpsi_mass_ctau_crosscheck/jpsi_lifetime_comparison.json
+Under `mass_lifetime.joint-fit`, set `mode` to `3d`, `5d`, or `6d`.
+Real-data 5D and 6D fits require a calibration JSON and
+`controls_reviewed: true`. Set `scope` to `inclusive` (default),
+`independent`, or `simultaneous`. For category fits, set `category_branch`
+to a column of labels in the selected tree. For a numerical classifier score,
+set increasing `category_edges` to define bins. Bins are left-inclusive,
+with the final upper edge included.
 
-# Fit lifetime models to shared-shape mass-extracted yields
-python3 -m scripts.jjp_ctau lifetime-fit \
-  --input-dir analysis_outputs/jjp_ctau/data_shared \
-  --allow-exploratory \
-  --output-dir analysis_outputs/jjp_ctau/lifetime_shared
+In a simultaneous fit, `parameter_treatments` maps each shape parameter to
+`fixed`, `shared`, or `independent`. Mass keys use a `mass_` prefix, for
+example `mass_jpsi1_mean`. Lifetime keys include the resonance, for example
+`jpsi1_mean`. A mapping can also supply `value`, `min`, `max`,
+`constraint_sigma`, and `constraint_center`. Floating parameters need
+valid bounds from the model, calibration, or treatment. Each category has
+its own component yields. A constraint on a shared floating parameter enters
+the likelihood once. The combined report records the fitted-parameter
+ordering, full covariance, and cross-category signal-yield covariances.
 
-# Refit φ lifetime models from the independent mass extraction
-python3 -m scripts.jjp_ctau phi-lifetime-comparison \
-  --independent analysis_outputs/jjp_ctau/phi_mass_independent/fit_summary.json \
-  --shared analysis_outputs/jjp_ctau/phi_lifetime_shared/lifetime_fits.json \
-  --output-dir analysis_outputs/jjp_ctau/phi_lifetime_independent
+## Direct commands and Python interfaces
 
-# Rebuild selected MC serially, then run six-subprocess comparisons
-python3 -m scripts.jjp_ctau mc-rebuild \
-  --raw-base /path/to/selected-MC/raw-files \
-  --output-dir analysis_outputs/jjp_ctau/mc_rebuild
-python3 -m scripts.jjp_ctau mc-ctau \
-  --manifest analysis_outputs/jjp_ctau/mc_rebuild/selected_manifest.json \
-  --output-dir analysis_outputs/jjp_ctau/mc
+`python3 -m scripts.jjp_ctau --help` lists the direct commands, including
+`mass-binned`, `phi-mass-independent`, `mass-ctau-check`, `lifetime-fit`,
+`jpsi-lifetime-comparison`, `phi-lifetime-comparison`, `prefit`, `joint-fit`,
+and `closure`. Use a fresh fit output directory. Command-specific YAML
+examples live in [configs/jjp_ctau](../../configs/jjp_ctau/). These files use
+`workflow` and `options`, with relative paths resolved from the working
+directory and explicit CLI arguments overriding YAML values.
 
-# Run synthetic joint-fit closure
-python3 -m scripts.jjp_ctau joint-fit --toy --mode 6d \
-  --calibration configs/jjp_ctau/toy_calibration.json \
-  --toy-counts configs/jjp_ctau/toy_counts_6d.json \
-  --compare-modes --skip-plots \
-  --output-dir analysis_outputs/jjp_ctau/joint_toy
-~~~
+For example, run a synthetic fit and regenerate its projections from the
+saved JSON and NPZ products:
 
-A full model-specific option list is available from each subcommand's help. Use a fresh output path for each run. Existing results are not overwritten.
+```bash
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+python3 -m scripts.jjp_ctau joint-fit --toy --mode 6d --skip-plots \
+  --output-dir /tmp/chiw/jjp-toy-fit
+python3 -m scripts.jjp_ctau joint-replot \
+  --input-dir /tmp/chiw/jjp-toy-fit --output-dir /tmp/chiw/jjp-toy-plots
+```
 
-## YAML configurations
+Joint replotting uses NumPy, Matplotlib, and mplhep and can run without ROOT.
+New shared φ mass products also store bin probabilities for read-only
+projections. The compatible `phi-mass-plots` command can still read a
+workspace for older products.
 
-Example configurations live in configs/jjp_ctau/. They record a workflow name and its CLI options. For example:
-
-~~~bash
-python3 -m scripts.jjp_ctau jpsi-lifetime-comparison \
-  --config configs/jjp_ctau/jpsi_lifetime.yaml
-~~~
-
-The command writes the resolved configuration beside the numerical output as a .run_config.json file. Data/MC sample manifests and lifetime calibration files remain explicit inputs.
-
-## J/ψ lifetime comparison
-
-The independent mass-shape extraction gives prompt-like fractions of 38.52%, 40.75% and 38.71% for leading, subleading and stacked candidates in the double-Gaussian plus two-exponential model. This model has the lowest χ² among the four tested descriptions for each spectrum. The stacked cτ shape spans 35.60–40.75% across the four models. It is the only stacked model with approximate p ≥ 0.01.
-
-The table compares the double-Gaussian plus two-convolved-exponentials model. Fractions and uncertainties are conditional on this lifetime model. The two mass extractions use the same events, so these marginal uncertainties do not provide the uncertainty on their difference.
-
-| Sample | Shared mass shapes, prompt / non-prompt | Independent mass shapes, prompt / non-prompt | χ²/ndof, shared → independent |
-|---|---:|---:|---:|
-| Leading | 38.28% / 61.72% | 38.52% / 61.48% | 30.60/14 → 13.79/14 |
-| Subleading | 38.02% / 61.98% | 40.75% / 59.25% | 24.56/14 → 18.64/14 |
-| Stacked | 38.25% / 61.75% | 38.71% / 61.29% | 36.28/14 → 10.97/14 |
-
-The independent-fit prompt-fraction uncertainties are 0.83, 1.08 and 0.87 percentage points for leading, subleading and stacked candidates. The subleading central value shifts by +2.73 percentage points.
-
-All 24 fits, covariance matrices and goodness-of-fit diagnostics are saved in the comparison JSON. The inputs and its 240 paired bootstrap replicas are retained with the J/ψ mass–cτ cross-check results.
-
-\n
+Python callers can use `ntuple_analyzer.datasets.selected.load_selected` and
+`ntuple_analyzer.physics.jjp` for event access and definitions. The
+`ntuple_analyzer.mass_lifetime` package exposes `binned_mass`, `lifetime`,
+`joint`, `toys`, and `views` for fitting and rendering.

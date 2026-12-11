@@ -60,8 +60,12 @@ class ClassifierStages(unittest.TestCase):
             'Jpsi_1_mu_1_Idx':[0,0],'Jpsi_1_mu_2_Idx':[1,1], 'Jpsi_2_mu_1_Idx':[2,2],'Jpsi_2_mu_2_Idx':[3,3],
             'Phi_K_1_pt':[2.5,3],'Phi_K_2_pt':[2.5,3],'Phi_K_1_eta':[0,0],'Phi_K_2_eta':[0,0],
             'muPx':[4,4,4,4],'muPy':[0,0,0,0],'muPz':[0,0,0,0]}
-            for obj in ('Jpsi_1','Jpsi_2','Phi'):
-             float_vectors[obj+'_px']=float_vectors[obj+'_pt'];float_vectors[obj+'_py']=[0,0];float_vectors[obj+'_pz']=[0,0]
+            for i, obj in enumerate(('Jpsi_1', 'Jpsi_2', 'Phi'), start=1):
+                float_vectors[obj+'_px'] = float_vectors[obj+'_pt']
+                float_vectors[obj+'_py'] = [i, i]
+                float_vectors[obj+'_pz'] = [-i, -i]
+                float_vectors[obj+'_ctau'] = [i / 100, -i / 100]
+                float_vectors[obj+'_ctauErr'] = [i / 1000, i / 1000]
             for name,values in float_vectors.items(): rdf=rdf.Define(name,'ROOT::VecOps::RVec<float>{'+','.join(f'{v}f' if '.' in str(v) else f'{v}.f' for v in values)+'}')
             rdf=rdf.Define('muIsPatSoftMuon','ROOT::VecOps::RVec<int>{1,1,1,1}').Define('run','static_cast<UInt_t>(1)').Define('lumi','static_cast<UInt_t>(2)').Define('event','static_cast<ULong64_t>(100+rdfentry_)')
             rdf.Snapshot('X_data',str(root/'raw.root'))
@@ -70,14 +74,59 @@ class ClassifierStages(unittest.TestCase):
             (root/'selection.json').write_text(json.dumps(selection));(root/'files.json').write_text(json.dumps({'files':['raw.root']}))
             from ntuple_analyzer.adapters.classifier import execute
             result=execute('select',{'channel':'JJP','inputs':{'raw_data':str(root/'files.json'),'data_selection_manifest':str(root/'selection.json')}},root/'run',root/'out')
-            rdf=ROOT.RDataFrame('selected',str(root/'out/selected.root'))
-            a=rdf.AsNumpy(['event','bestCandIdx','sel_Jpsi_1_px','sel_Jpsi_2_px','sel_Jpsi_1_mass'])
-            self.assertEqual(result['status'],'accepted')
-            self.assertEqual(a['event'].tolist(),[100,101])
-            self.assertEqual(a['bestCandIdx'].tolist(),[1,1])
-            self.assertEqual(a['sel_Jpsi_1_px'].tolist(),[12,12])
-            self.assertEqual(a['sel_Jpsi_2_px'].tolist(),[8,8])
-            self.assertAlmostEqual(float(a['sel_Jpsi_1_mass'][0]),3.16,places=5)
+            import numpy as np
+            from ntuple_analyzer.datasets.selected import load_selected
+
+            paths = stage_spec('select', {}, root / 'run')['code']
+            self.assertTrue(any(path.endswith('physics/jjp.py') for path in paths))
+            self.assertTrue(any(path.endswith('datasets/selected.py') for path in paths))
+            a, meta = load_selected(root / 'out/selected.root',
+                                    extra_columns=('run', 'lumi', 'event', 'bestCandIdx', 'jpsi_swapped'))
+            self.assertEqual(result['status'], 'accepted')
+            self.assertEqual(a['run'].tolist(), [1, 1])
+            self.assertEqual(a['lumi'].tolist(), [2, 2])
+            self.assertEqual(a['event'].tolist(), [100, 101])
+            self.assertEqual(a['bestCandIdx'].tolist(), [1, 1])
+            self.assertEqual(a['jpsi_swapped'].tolist(), [True, True])
+            self.assertEqual(meta['jpsi_swaps'], 0)
+            expected = {
+                'Jpsi_1': (3.16, 12, 12, 2, -2, -.02, .002),
+                'Jpsi_2': (3.06, 8, 8, 1, -1, -.01, .001),
+                'Phi': (1.02, 6, 6, 3, -3, -.03, .003),
+            }
+            from ntuple_analyzer.physics.jjp import FIELDS
+
+            for obj, values in expected.items():
+                for field, value in zip(FIELDS, values):
+                    np.testing.assert_allclose(a[f'{obj}_{field}'], [value, value], rtol=1e-6)
+
+    def test_legacy_selected_copy_accepts_historical_classifier_columns(self):
+        import numpy as np
+        import uproot
+        from ntuple_analyzer.datasets.selected import load_selected
+        from ntuple_analyzer.physics.jjp import OBJECTS
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'legacy.root'
+            columns = {f'sel_{obj}_{field}': np.array([1., 2.])
+                       for obj in OBJECTS for field in ('px', 'py', 'pz', 'mass')}
+            columns.update(event=np.array([5, 7]), kept_extra=np.array([True, False]),
+                           bestCandIdx=np.array([1, 0]))
+            with uproot.recreate(source) as file:
+                file['selected'] = columns
+            selection = {'selection_id': 'legacy', 'deduplication': 'event',
+                         'candidate_ordering': 'stored', 'candidate_index_branch': 'bestCandIdx',
+                         'mass_windows': [], 'event_identity': ['event']}
+            (root / 'selection.json').write_text(json.dumps(selection))
+            execute('select', {'inputs': {
+                'selected_data': {'path': str(source), 'schema': 'legacy_selected'},
+                'data_selection_manifest': str(root / 'selection.json'),
+            }}, root / 'run', root / 'out')
+            copy = root / 'out/selected.root'
+            self.assertEqual(copy.read_bytes(), source.read_bytes())
+            with self.assertRaisesRegex(ValueError, 'Missing selected columns.*ctau'):
+                load_selected(copy, fields=('ctau',), jpsi_order='stored')
 
     def test_raw_input_is_not_selected_table(self):
         from ntuple_analyzer.adapters.classifier import _select

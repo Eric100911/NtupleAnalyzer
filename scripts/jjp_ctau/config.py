@@ -77,5 +77,3 @@ def write_run_manifest(command, arguments):
         'workflow': command, 'config_path': str(arguments.path.resolve()),
         'working_directory': str(Path.cwd()), 'options': options,
     }, indent=2, default=str) + '\n')
-
-\n

@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import numpy as np
 REPO=Path(__file__).resolve().parents[3]
-from scripts.jjp_ctau.mc.subprocesses import poisson_deviance_residual
+from ntuple_analyzer.mass_lifetime.gof import conditional_mass_gof, poisson_deviance_residual
 
 
 def select_central_bins(edges, lower=-.01, upper=.01):
@@ -19,34 +19,14 @@ def select_central_bins(edges, lower=-.01, upper=.01):
     return np.flatnonzero((edges[:-1]>=lower-1e-12)&(edges[1:]<=upper+1e-12)).tolist()
 
 
-def conditional_mass_gof(observed, expected):
-    """A conditional diagnostic with shared mass-shape values held fixed."""
-    from scipy.stats import chi2
-    observed,expected=np.asarray(observed,float),np.asarray(expected,float)
-    good=expected>=5.
-    statistic=float(np.sum((observed[good]-expected[good])**2/expected[good]))
-    ndof=int(good.sum())-2
-    residual=poisson_deviance_residual(observed,expected)
-    return {'pearson_chi2_expected_ge_5':statistic,'conditional_ndof':ndof,
-            'mass_cells_used':int(good.sum()),'mass_cells_below_5_expected':int((~good).sum()),
-            'conditional_pvalue':float(chi2.sf(statistic,ndof)) if ndof>0 else None,
-            'poisson_deviance':float(np.sum(residual**2)),
-            'interpretation':'Conditional shared-shape diagnostic: shared mass shapes held fixed; subtracts only the two category yields. Not an independent category refit or additive allocation of global ndof.'}
-
-
-def load_projections(input_dir, *, bin_indices=None):
-    """Reproduce saved components and verify row/category and total predictions."""
+def _workspace_probabilities(input_dir, mass_edges, first_bin):
     import ROOT
     ROOT.gROOT.SetBatch(True)
     ROOT.RooMsgService.instance().setGlobalKillBelow(ROOT.RooFit.WARNING)
-    input_dir=Path(input_dir)
-    summary=json.loads((input_dir/'yields.json').read_text())
-    mass_edges=np.asarray(summary['gof']['mass_edges_GeV'],float)
-    selected=select_central_bins(summary['edges_cm']) if bin_indices is None else bin_indices
     root=ROOT.TFile.Open(str(input_dir/'mass_fit.root'))
     if not root or root.IsZombie():raise ValueError('Saved mass workspace unavailable')
     workspace=root.Get('workspace');mass=workspace.var('mass')
-    model=workspace.pdf(f'mass_bin{selected[0]:03d}')
+    model=workspace.pdf(f'mass_bin{first_bin:03d}')
     signal,background=model.pdfList().at(0),model.pdfList().at(1)
     norm=ROOT.RooArgSet(mass)
     probabilities=[]
@@ -57,39 +37,56 @@ def load_projections(input_dir, *, bin_indices=None):
             integral=pdf.createIntegral(norm,ROOT.RooFit.NormSet(norm),ROOT.RooFit.Range(label))
             probs.append(float(integral.getVal()))
         probabilities.append(np.array(probs))
+    root.Close()
+    return probabilities
+
+
+def load_projections(input_dir, *, bin_indices=None):
+    """Read saved mass probabilities, with workspace support for older products."""
+    input_dir=Path(input_dir)
+    summary=json.loads((input_dir/'yields.json').read_text())
+    mass_edges=np.asarray(summary['gof']['mass_edges_GeV'],float)
+    selected=select_central_bins(summary['edges_cm']) if bin_indices is None else bin_indices
+    gof = summary['gof']
+    selected = [i for i in selected if not summary['bins'][i].get('empty_bin', False)]
+    if not selected:
+        raise ValueError('No fitted categories in the requested projection range')
+    if 'signal_mass_probabilities' in gof:
+        probabilities = [np.asarray(gof[key]) for key in
+                         ('signal_mass_probabilities', 'background_mass_probabilities')]
+    else:
+        probabilities = _workspace_probabilities(input_dir, mass_edges, selected[0])
     parameters={record['name']:record for record in summary['fit']['parameters']}
     full_order=summary['fit']['full_parameter_order'];full_cov=np.asarray(summary['fit']['full_covariance'])
     rows=[]
-    with np.load(input_dir/'selected_mass_ctau.npz') as data:
-        for i in selected:
-            label=f'bin{i:03d}';record=summary['bins'][i]
-            observed=np.histogram(data['mass_GeV'][data['bin_index']==i],mass_edges)[0]
-            np.testing.assert_array_equal(observed,summary['gof']['observed'][i])
-            assert observed.sum()==record['count']
-            signal_expected=summary['signal_yields'][i]*probabilities[0]
-            background_expected=summary['background_yields'][i]*probabilities[1]
-            expected=signal_expected+background_expected
-            np.testing.assert_allclose(expected,summary['gof']['expected'][i],rtol=1e-9,atol=1e-8)
-            isig,ibkg=(full_order.index(prefix+label) for prefix in ('Nsig_','Nbkg_'))
-            corr=float(full_cov[isig,ibkg]/np.sqrt(full_cov[isig,isig]*full_cov[ibkg,ibkg]))
-            rows.append({'bin_index':i,'label':label,'ctau_range_cm':[record['low_cm'],record['high_cm']],
-                'observed':observed.tolist(),'expected':expected.tolist(),
-                'signal_expected':signal_expected.tolist(),'background_expected':background_expected.tolist(),
-                'signal_yield':record['signal_yield'],'signal_error':record['signal_error'],
-                'background_yield':record['background_yield'],'background_error':parameters['Nbkg_'+label]['error'],
-                'signal_background_correlation':corr,'candidates':record['count'],
-                'gof':conditional_mass_gof(observed,expected)})
-    root.Close()
+    for i in selected:
+        label=f'bin{i:03d}';record=summary['bins'][i]
+        observed=np.asarray(gof['observed'][i])
+        assert observed.sum()==record['count']
+        signal_expected=summary['signal_yields'][i]*probabilities[0]
+        background_expected=summary['background_yields'][i]*probabilities[1]
+        expected=signal_expected+background_expected
+        np.testing.assert_allclose(expected,gof['expected'][i],rtol=1e-9,atol=1e-8)
+        isig,ibkg=(full_order.index(prefix+label) for prefix in ('Nsig_','Nbkg_'))
+        corr=float(full_cov[isig,ibkg]/np.sqrt(full_cov[isig,isig]*full_cov[ibkg,ibkg]))
+        rows.append({'bin_index':i,'label':label,'ctau_range_cm':[record['low_cm'],record['high_cm']],
+            'observed':observed.tolist(),'expected':expected.tolist(),
+            'signal_expected':signal_expected.tolist(),'background_expected':background_expected.tolist(),
+            'signal_yield':record['signal_yield'],'signal_error':record['signal_error'],
+            'background_yield':record['background_yield'],'background_error':parameters['Nbkg_'+label]['error'],
+            'signal_background_correlation':corr,'candidates':record['count'],
+            'gof':conditional_mass_gof(observed,expected)})
     return {'input_dir':str(input_dir.resolve()),'mass_edges_GeV':mass_edges.tolist(),
             'signal_mass_probability_sum':float(probabilities[0].sum()),
             'background_mass_probability_sum':float(probabilities[1].sum()),
             'shared_mass_shape_parameters':[record for record in summary['fit']['parameters'] if not record['name'].startswith(('Nsig_','Nbkg_'))],
-            'global_mass_gof':{key:value for key,value in summary['gof'].items() if key not in ('observed','expected','mass_edges_GeV')},
+            'global_mass_gof':{key:value for key,value in summary['gof'].items() if key not in ('observed','expected','mass_edges_GeV',
+                    'signal_mass_probabilities','background_mass_probabilities')},
             'fit_status':summary['fit']['status'],'covQual':summary['fit']['covQual'],
             'shape_at_boundary':summary['fit']['shape_at_boundary'],'projections':rows}
 
 
-def render_projections(payload, output_dir):
+def render_projections(payload, output_dir, caption='Work In Progress'):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -111,7 +108,7 @@ def render_projections(payload, output_dir):
         ax.set_title(rf'$c\tau\in[{lo:g},{hi:g})$ cm',fontsize=12 if compact else 16,pad=27 if not compact else 11)
         ax.text(.98,.96,rf'$\chi^2$/ndof = {gof["pearson_chi2_expected_ge_5"]:.1f}/{gof["conditional_ndof"]}',transform=ax.transAxes,ha='right',va='top',fontsize=10 if compact else 13)
         ax.legend(loc='upper right',bbox_to_anchor=(1,.88),fontsize=7.5 if compact else 10)
-        if not compact:hep.cms.label('Work In Progress',data=True,ax=ax,loc=0,fontsize=13,rlabel='')
+        if not compact:hep.cms.label(caption,data=True,ax=ax,loc=0,fontsize=13,rlabel='')
         residual=poisson_deviance_residual(observed,expected)
         res.plot(centers,np.where(np.isfinite(residual),residual,np.nan),'o',ms=2.5,color='black')
         res.axhline(0,color='.5',lw=.8);res.set_yscale('linear')
@@ -155,7 +152,7 @@ def render_projections(payload, output_dir):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input-dir',type=Path,required=True,help='Object directory containing yields.json, mass_fit.root and selected_mass_ctau.npz')
+    parser.add_argument('--input-dir',type=Path,required=True,help='Object directory containing yields.json and, for older products, mass_fit.root')
     parser.add_argument('--output-dir',type=Path,required=True)
     args=parse_options(parser, argv)
     payload=load_projections(args.input_dir)

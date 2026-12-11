@@ -10,58 +10,11 @@ import sys
 
 import numpy as np
 
-from scripts.jjp_ctau.lifetime.models import LIFETIME_MODELS, fit_signal_yields, integrate_model
+from ntuple_analyzer.mass_lifetime.lifetime import LIFETIME_MODELS, integrate_model, fit_phi_comparison as run
 from scripts.jjp_ctau.lifetime.fit import MODEL_LABELS, clean, plot_fit
 
 
-def run(independent_path, shared_path):
-    independent = json.loads(independent_path.read_text())
-    shared = json.loads(shared_path.read_text())['objects']['Phi']
-    edges = np.array(independent['ctau_edges_cm'])
-    rows = independent['bins']
-    yields = np.array([row['parameters']['Nsig']['value'] for row in rows])
-    covariance = np.array(independent['signal_yield_covariance'])
-    np.testing.assert_array_equal(edges, shared['edges_cm'])
-    np.testing.assert_allclose([row['shared_yields']['Nsig']['value'] for row in rows],
-                               shared['signal_yields'], atol=1e-9, rtol=0)
-    np.testing.assert_array_equal(covariance, np.diag(np.diag(covariance)))
-    variances = [
-        row['fit']['covariance'][i][i]
-        for row in rows for i in [row['fit']['parameter_order'].index('Nsig')]
-    ]
-    np.testing.assert_allclose(np.diag(covariance), variances)
-    if not all(row['fit']['covariance_ok'] for row in rows) or not np.all(np.diag(covariance) > 0):
-        raise ValueError('Expected usable local HESSE covariance in every φ mass bin')
-
-    results = {}
-    for kind in LIFETIME_MODELS:
-        fit = fit_signal_yields(yields, covariance, edges, kind)
-        predictions = fit['params']['norm'] * integrate_model(edges, kind, fit['params'])
-        np.testing.assert_allclose(predictions, fit['predictions'])
-        pulls = (yields - predictions) / np.sqrt(np.diag(covariance))
-        np.testing.assert_allclose(np.dot(pulls, pulls), fit['chi2'])
-        np.testing.assert_allclose(predictions.sum(), fit['params']['norm'])
-        results[kind] = fit
-        print(f"{kind}: {fit['chi2']:.3f}/{fit['ndof']} {fit['flags']}", flush=True)
-
-    return {
-        'edges_cm': edges.tolist(), 'signal_yields': yields.tolist(),
-        'signal_yield_covariance': covariance.tolist(), 'n_candidates': independent['n_candidates'],
-        'independent_source': str(independent_path), 'shared_source': str(shared_path),
-        'mass_fit_flags': [
-            {'ctau_range_cm': row['ctau_range_cm'],
-             'parameters_at_bound': [name for name, p in row['parameters'].items() if p['at_boundary']],
-             'pearson_pvalue_approx': row['gof']['pvalue_approx']}
-            for row in rows
-        ],
-        'fits': results, 'shared_fits': shared['fits'],
-        'shared_signal_yields': shared['signal_yields'],
-        'shared_signal_yield_covariance': shared['signal_yield_covariance'],
-        'extraction_measurement_accepted': False,
-    }
-
-
-def render(result, output):
+def render(result, output, caption="Work In Progress"):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -79,7 +32,7 @@ def render(result, output):
     fits = result['fits']
 
     def cms(ax, **kwargs):
-        hep.cms.label('Work In Progress', data=True, loc=0, ax=ax, fontsize=12, rlabel='', **kwargs)
+        hep.cms.label(caption, data=True, loc=0, ax=ax, fontsize=12, rlabel='', **kwargs)
 
     def fit_label(fit):
         return rf"$\chi^2$/ndof {fit['chi2']:.2f}/{fit['ndof']}   $p\approx{fit['pvalue_approx']:.3g}$"
@@ -172,5 +125,3 @@ def main(argv=None):
 
 if __name__ == '__main__':
     main()
-
-\n

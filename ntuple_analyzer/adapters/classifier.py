@@ -80,8 +80,10 @@ def stage_spec(stage, config, run_dir):
              'fit':['fit_result.json','events.npz'],'observable-fit':['observable_status.json'],'plot':['replot_manifest.json']}[stage]
     shared=['scripts/templates/train_full_correlation_xgboost.py','scripts/templates/train_multiclass_xgboost.py','scripts/templates/fit_correlation_components.py','scripts/templates/phi_kinematic_reweight.py','ntuple_pipeline_common.py']
     numerical=['scripts/templates/mass_classifier_inputs.py','scripts/templates/bootstrap_classifier_closure.py']
-    mass=['scripts/templates/response_mass_fit.py','scripts/kinematics/fit_splot.py','scripts/templates/run_mass_classifier_workflow.py']
-    codes={'select':['ntuple_pipeline_common.py','scripts/kinematics/merge_apply_cuts.py'],
+    mass=['scripts/templates/response_mass_fit.py','scripts/kinematics/fit_splot.py','scripts/templates/run_mass_classifier_workflow.py',
+          'ntuple_analyzer/mass_lifetime/pdfs.py']
+    codes={'select':['ntuple_pipeline_common.py','scripts/kinematics/merge_apply_cuts.py',
+                     'ntuple_analyzer/physics/jjp.py','ntuple_analyzer/datasets/selected.py'],
            'features':shared+['scripts/kinematics/merge_apply_cuts.py'], 'reweight':shared,
            'train':shared,'score':shared+numerical,'templates':shared+numerical,
            'fit':shared+numerical+mass,'observable-fit':shared+numerical+mass+['scripts/templates/mass_classifier_observables.py'],
@@ -233,60 +235,90 @@ def execute(stage, config, run_dir, output_dir):
     return dict(manifest,artifacts=artifacts)
 
 
-def _select(config,out):
-    import numpy as np
-    import uproot
-    inputs=config['inputs']; selection=_json(_path(inputs['data_selection_manifest']))
-    required=('selection_id','deduplication','candidate_ordering','candidate_index_branch','mass_windows','event_identity')
-    if any(k not in selection for k in required) or not selection['event_identity'] or not selection['candidate_index_branch']:
+def _select(config, out):
+    import pandas as pd
+    from ntuple_analyzer.datasets.selected import load_selected
+    from ntuple_analyzer.physics.jjp import FIELDS, OBJECTS
+
+    inputs = config['inputs']
+    selection = _json(_path(inputs['data_selection_manifest']))
+    required = ('selection_id', 'deduplication', 'candidate_ordering',
+                'candidate_index_branch', 'mass_windows', 'event_identity')
+    if any(key not in selection for key in required) or not selection['event_identity'] or not selection['candidate_index_branch']:
         raise ValueError('Explicit selection provenance, actual event identity and candidate index are required')
-    source=inputs.get('selected_data')
+    event_identity = selection['event_identity']
+    candidate_index = selection['candidate_index_branch']
+    source = inputs.get('selected_data')
+    output_file = out / 'selected.root'
     if source:
-        if not isinstance(source,dict) or source.get('schema')!='legacy_selected':
+        if not isinstance(source, dict) or source.get('schema') != 'legacy_selected':
             raise ValueError('selected_data must explicitly declare schema: legacy_selected; raw vectors require raw_data')
-        source=_path(source)
-        with uproot.open(source) as root:
-            tree=root['selected']; names=[f'sel_{obj}_{axis}' for obj in ('Jpsi_1','Jpsi_2','Phi') for axis in ('px','py','pz','mass')]
-            arrays=tree.arrays(names+selection['event_identity']+[selection['candidate_index_branch']],library='np')
-        if any(np.asarray(arrays[n]).dtype==object for n in names): raise ValueError('Selected data must be scalar')
-        shutil.copy2(source,out/'selected.root')
+        source = _path(source)
+        arrays, _ = load_selected(
+            source, jpsi_order='stored', fields=('px', 'py', 'pz', 'mass'),
+            extra_columns=[*event_identity, candidate_index], prefix='sel_',
+        )
+        identity = {name: arrays[name] for name in event_identity}
+        shutil.copy2(source, output_file)
     else:
         import ROOT
-        from ntuple_pipeline_common import declare_rdf_helpers
+        import uproot
+        from uproot.source.futures import TrivialExecutor
+        from ntuple_pipeline_common import build_root_string_vector, declare_rdf_helpers
         from scripts.kinematics.merge_apply_cuts import build_best_index_expr
-        raw=inputs.get('raw_data')
-        if not raw: raise ValueError('select requires selected_data or raw_data')
-        raw=_path(raw)
-        if raw.suffix.lower() in ('.json','.yaml','.yml'):
-            if raw.suffix.lower()=='.json': inventory=_json(raw)
+
+        raw = inputs.get('raw_data')
+        if not raw:
+            raise ValueError('select requires selected_data or raw_data')
+        raw = _path(raw)
+        if raw.suffix.lower() in ('.json', '.yaml', '.yml'):
+            if raw.suffix.lower() == '.json':
+                inventory = _json(raw)
             else:
                 import yaml
-                inventory=yaml.safe_load(raw.read_text())
-            files=inventory.get('files') if isinstance(inventory,dict) else inventory
-            if not isinstance(files,list) or not files: raise ValueError('raw_data manifest requires nonempty files list')
-            paths=[str((raw.parent/Path(item)).resolve()) if '://' not in item else item for item in files]
-        else: paths=[str(raw)]
+                inventory = yaml.safe_load(raw.read_text())
+            files = inventory.get('files') if isinstance(inventory, dict) else inventory
+            if not isinstance(files, list) or not files:
+                raise ValueError('raw_data manifest requires nonempty files list')
+            paths = [str((raw.parent / item).resolve()) if '://' not in item else item for item in files]
+        else:
+            paths = [str(raw)]
+        with uproot.open(paths[0], decompression_executor=TrivialExecutor(),
+                         interpretation_executor=TrivialExecutor()) as first:
+            if 'X_data' in first:
+                tree_name = 'X_data'
+            elif 'mkcands/X_data' in first:
+                tree_name = 'mkcands/X_data'
+            else:
+                raise ValueError(f'No X_data tree in {paths[0]}')
         declare_rdf_helpers()
-        if ROOT.IsImplicitMTEnabled(): ROOT.DisableImplicitMT()
-        rdf=ROOT.RDataFrame('X_data',paths).Define('muon_id_mask','muIsPatSoftMuon').Define('bestCandIdx',build_best_index_expr('JJP_data')).Filter('bestCandIdx >= 0')
-        cols=list(selection['event_identity'])
-        index=selection['candidate_index_branch']
-        if index!='bestCandIdx': rdf=rdf.Define(index,'bestCandIdx')
-        cols.append(index)
-        # Coherent slot ordering: every measured momentum/mass follows the pT permutation.
-        rdf=rdf.Define('unified_swap','Jpsi_2_pt.at(bestCandIdx) > Jpsi_1_pt.at(bestCandIdx)')
-        for obj,other in [('Jpsi_1','Jpsi_2'),('Jpsi_2','Jpsi_1'),('Phi','Phi')]:
-            for axis in ('px','py','pz','mass'):
-                name=f'sel_{obj}_{axis}'; expr=f'{obj}_{axis}.at(bestCandIdx)' if obj=='Phi' else f'(unified_swap ? {other}_{axis}.at(bestCandIdx) : {obj}_{axis}.at(bestCandIdx))'
-                rdf=rdf.Define(name,expr); cols.append(name)
-        rdf.Snapshot('selected',str(out/'selected.root'),cols)
-        identity = rdf.AsNumpy(selection['event_identity'])
-    import pandas as pd
-    if source:
-        identity={key:arrays[key] for key in selection['event_identity']}
-    if pd.DataFrame(identity).duplicated().any(): raise ValueError('Duplicate actual selected event identity')
-    selection.update(tree='selected',prefix='sel_',source=str(source if source else raw),schema='legacy_selected')
-    _write(out/'selection.json',selection)
+        if ROOT.IsImplicitMTEnabled():
+            ROOT.DisableImplicitMT()
+        rdf = (ROOT.RDataFrame(tree_name, paths)
+               .Define('muon_id_mask', 'muIsPatSoftMuon')
+               .Define('bestCandIdx', build_best_index_expr('JJP_data'))
+               .Filter('bestCandIdx >= 0'))
+        if candidate_index != 'bestCandIdx':
+            rdf = rdf.Define(candidate_index, 'bestCandIdx')
+        cols = [*event_identity, candidate_index, 'jpsi_swapped']
+        rdf = rdf.Define('unified_swap', 'Jpsi_2_pt.at(bestCandIdx) > Jpsi_1_pt.at(bestCandIdx)')
+        rdf = rdf.Define('jpsi_swapped', 'unified_swap')
+        for obj, other in zip(OBJECTS, (OBJECTS[1], OBJECTS[0], OBJECTS[2])):
+            for field in FIELDS:
+                name = f'sel_{obj}_{field}'
+                value = f'{obj}_{field}.at(bestCandIdx)'
+                if obj != other:
+                    value = f'(unified_swap ? {other}_{field}.at(bestCandIdx) : {value})'
+                rdf = rdf.Define(name, value)
+                cols.append(name)
+        rdf.Snapshot('selected', str(output_file), build_root_string_vector(cols))
+        source = raw
+        identity, _ = load_selected(output_file, jpsi_order='stored', columns=(),
+                                    extra_columns=event_identity)
+    if pd.DataFrame(identity).duplicated().any():
+        raise ValueError('Duplicate actual selected event identity')
+    selection.update(tree='selected', prefix='sel_', source=str(source), schema='legacy_selected')
+    _write(out / 'selection.json', selection)
 
 
 def _fit(config,run,out):

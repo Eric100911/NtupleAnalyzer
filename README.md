@@ -770,6 +770,23 @@ done
 python3 print_cutflow.py -i ../merged_efficiency_output_20260601_01 -f table
 ```
 
+## JJP mass–lifetime analysis
+
+Use the [mass–lifetime configuration](configs/analysis/jjp_mass_lifetime.example.yaml)
+to specify selected data or raw input, mass fits, lifetime fits, and the
+3D, 5D, or 6D joint fit. The joint workflow supports inclusive, independent,
+and simultaneous category fits.
+
+```bash
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+make CONFIG=/path/to/analysis.yaml JOBS=2 mass-lifetime-plots
+```
+
+The Make targets are `mass-binned`, `lifetime-fit`, `joint-fit`, and
+`mass-lifetime-plots`. See the [JJP mass–lifetime guide](docs/jjp_ctau/README.md)
+for the input schema, category parameter settings, saved products, and direct
+CLI commands.
+
 ## Unified analysis interface
 
 The versioned `ntuple_analyzer` interface schedules existing numerical code with

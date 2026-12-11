@@ -131,25 +131,25 @@ def fit_models(counts):
     return shared, refined
 
 
-def load_data(path):
-    import ROOT
+def load_data(path, tree_name="selected", max_entries=None):
+    from ntuple_analyzer.datasets.selected import load_selected, open_selected
 
-    root = ROOT.TFile.Open(str(path))
-    tree = root.Get('selected')
-    branches = {b.GetName() for b in tree.GetListOfBranches()}
+    with open_selected(path) as root:
+        branches = set(root[tree_name].keys())
     event_id = next((name for name in ('evtNum', 'eventNum', 'event', 'Event', 'evt', 'eventId', 'eventID', 'evtId') if name in branches), None)
     if {'runNum', 'lumiNum'}.issubset(branches) and event_id:
         id_columns = ['runNum', 'lumiNum', event_id]
     else:
         id_columns = []
-    fields = ['sel_Phi_mass'] + [f'sel_{slot}_{field}' for slot in SLOTS
+    fields = ['Phi_mass'] + [f'{slot}_{field}' for slot in SLOTS
                                 for field in ('mass', 'ctau', 'pt')]
-    data = ROOT.RDataFrame('selected', str(path)).AsNumpy(fields + id_columns)
-    selected = np.ones(tree.GetEntries(), dtype=bool)
+    data, metadata = load_selected(path, tree_name, max_entries, jpsi_order='stored',
+                                   columns=fields, extra_columns=id_columns)
+    selected = np.ones(metadata['rows_read'], dtype=bool)
     for role in (*SLOTS, 'Phi'):
         lo, hi = WINDOWS[role]['domain']
-        selected &= (data[f'sel_{role}_mass'] >= lo) & (data[f'sel_{role}_mass'] <= hi)
-    columns = {name.removeprefix('sel_'): data[name][selected] for name in fields}
+        selected &= (data[f'{role}_mass'] >= lo) & (data[f'{role}_mass'] <= hi)
+    columns = {name: data[name][selected] for name in fields}
     ordered, swaps = order_jpsi(columns, ('mass', 'ctau', 'pt'))
     mass, ctau = [np.stack([ordered[f'{slot}_{field}'] for slot in SLOTS])
                   for field in ('mass', 'ctau')]
@@ -167,7 +167,6 @@ def load_data(path):
                       ctau_underflow=(ctau < EDGES[0]).sum(axis=1).tolist(),
                       ctau_overflow=(ctau > EDGES[-1]).sum(axis=1).tolist(),
                       nonfinite_ctau=(~np.isfinite(ctau)).sum(axis=1).tolist())
-    root.Close()
     return cell, groups, provenance
 
 
@@ -240,8 +239,8 @@ def diagnostics(obs, exp, shared):
                 global_p_approx=float(chi2.sf(pearson.sum(), global_ndof)))
 
 
-def analyze(source, n_bootstrap, workers):
-    cells, groups, provenance = load_data(source)
+def analyze(source, n_bootstrap, workers, tree_name="selected", max_entries=None):
+    cells, groups, provenance = load_data(source, tree_name, max_entries)
     counts = histograms(cells, np.ones(len(groups)))
     fits = [fit_models(role) for role in counts]
     if not all(r.success for role in fits for r in role):
@@ -301,7 +300,7 @@ def analyze(source, n_bootstrap, workers):
                 roofit_max_pdf_difference=roofit_diff), yield_samples, shape_samples
 
 
-def render(output, summary, yield_samples):
+def render(output, summary, yield_samples, caption="Work In Progress"):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -331,7 +330,7 @@ def render(output, summary, yield_samples):
     curves *= yields[..., None] * width
 
     def cms(ax):
-        hep.cms.label('Work In Progress', ax=ax, data=True, loc=0, fontsize=11, rlabel='', pad=.15)
+        hep.cms.label(caption, ax=ax, data=True, loc=0, fontsize=11, rlabel='', pad=.15)
 
     for slot, label in enumerate(LABELS):
         stacked = slot == 2
@@ -478,14 +477,11 @@ def main(argv=None):
     parser.add_argument('--bootstrap', type=int, default=240)
     parser.add_argument('--workers', type=int, default=10)
     args = parse_options(parser, argv)
-    args.output_dir.mkdir(parents=True)
-    summary, yields, shapes = analyze(args.input, args.bootstrap, args.workers)
-    render(args.output_dir, summary, yields)
-    (args.output_dir / 'fit_summary.json').write_text(json.dumps(summary, indent=2, allow_nan=False) + '\n')
-    np.savez_compressed(args.output_dir / 'bootstrap.npz', yields=yields, shapes=shapes)
+    from ntuple_analyzer.mass_lifetime.binned_mass import fit_jpsi_mass_ctau
+
+    fit_jpsi_mass_ctau(args.input, args.output_dir, bootstrap_replicas=args.bootstrap,
+                      workers=args.workers, make_plots=True)
 
 
 if __name__ == '__main__':
     main()
-
-\n

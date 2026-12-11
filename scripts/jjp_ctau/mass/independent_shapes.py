@@ -11,9 +11,8 @@ import sys
 
 import numpy as np
 
-from scripts.jjp_ctau.plotting.density import poisson_deviance_residual
+from ntuple_analyzer.mass_lifetime.gof import conditional_mass_gof, poisson_deviance_residual
 from scripts.jjp_ctau.mass.shared_shapes import bin_indices, mass_shapes, parameter_record
-from scripts.jjp_ctau.plotting.phi_projections import conditional_mass_gof
 
 CTAU_EDGES = np.array([
     -.05, -.03, -.02, -.015, -.01, -.0075, -.005, -.0025, 0, .0025, .005,
@@ -314,7 +313,7 @@ def run_fits(baseline_path, output_dir):
         'bins': rows,
     }
 
-def render_plots(payload, output_dir):
+def render_plots(payload, output_dir, caption="Work In Progress"):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -337,7 +336,7 @@ def render_plots(payload, output_dir):
         figures[name] = title
 
     def cms(ax):
-        hep.cms.label('Work In Progress', data=True, loc=0, ax=ax, fontsize=13, rlabel='')
+        hep.cms.label(caption, data=True, loc=0, ax=ax, fontsize=13, rlabel='')
 
     for row in rows:
         fig, (ax, res) = plt.subplots(
@@ -589,15 +588,10 @@ def main(argv=None):
     parser.add_argument('--baseline-dir', required=True, type=Path)
     parser.add_argument('--output-dir', required=True, type=Path)
     args = parse_options(parser, argv)
-    args.output_dir.mkdir(parents=True, exist_ok=False)
-    payload = run_fits(args.baseline_dir, args.output_dir)
-    summary = args.output_dir / 'fit_summary.json'
-    summary.write_text(json.dumps(payload, indent=2, allow_nan=False) + '\n')
-    figures = render_plots(payload, args.output_dir)
-    write_summary(payload, figures, args.output_dir)
+    from ntuple_analyzer.mass_lifetime.binned_mass import fit_phi_independent_shapes
+
+    fit_phi_independent_shapes(args.baseline_dir, args.output_dir, make_plots=True)
 
 
 if __name__ == '__main__':
     main()
-
-\n

@@ -1,0 +1,39 @@
+schema_version: ntuple-analyzer-analysis/v1
+channel: JJP
+run_dir: ../../runs/jjp_mass_lifetime
+inputs:
+  # Set a selected sample path relative to this file. With raw_data and
+  # data_selection_manifest instead, the fits consume the select stage.
+  selected_data:
+    path: ../../../jjp_data_selected.root
+    tree: selected
+mass_lifetime:
+  mass-binned:
+    # null selects the shared RooFit default signed-ctau binning.
+    shared: {Jpsi_1: null, Jpsi_2: null, Phi: null}
+    # phi_independent: true
+    # phi_baseline_dir: path/to/existing/Phi
+    # jpsi_analytic: {bootstrap_replicas: 240, workers: 4}
+  lifetime-fit: {}
+    # By default use the shared mass results from this run.
+    # shared_yields: {Phi: path/to/Phi/yields.json}
+    # phi_independent_results: true
+    # jpsi_analytic_dir: true
+  joint-fit:
+    mode: 3d
+    # The 5D and 6D modes require calibration and controls_reviewed.
+    # calibration: path/to/calibration.json
+    # controls_reviewed: true
+    # scope: simultaneous
+    # category_branch: classifier_score
+    # category_edges: [0.0, 0.5, 1.0]
+    # parameter_treatments:
+    #   mass_jpsi1_mean: shared
+    #   mass_jpsi2_sigma: independent
+    #   phi_tau: fixed
+  mass-lifetime-plots:
+    # Use true for a product from this run or name an explicit saved product.
+    mass_products: true
+    lifetime_results: true
+    joint_dir: true
+    caption: Work In Progress

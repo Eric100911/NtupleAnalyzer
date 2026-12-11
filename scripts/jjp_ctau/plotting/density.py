@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+from ntuple_analyzer.mass_lifetime.gof import poisson_deviance_residual
 
 
 def _widths(edges):
@@ -150,14 +151,3 @@ def render_phi_density_maps(samples, output_dir, plt, hep, *, classes, pt_base_e
         'populations': populations,
     }
     return name, audit
-
-
-def poisson_deviance_residual(observed, expected):
-    """Signed Poisson deviance; positive observations at zero mean are infinite."""
-    observed, expected = np.asarray(observed, float), np.asarray(expected, float)
-    term = expected - observed
-    positive = (observed > 0) & (expected > 0)
-    term[positive] += observed[positive] * np.log(observed[positive] / expected[positive])
-    result = np.sign(observed - expected) * np.sqrt(2 * np.maximum(term, 0.))
-    result[(observed > 0) & (expected == 0)] = np.inf
-    return result

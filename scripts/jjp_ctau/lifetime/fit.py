@@ -14,7 +14,8 @@ import sys
 import numpy as np
 
 REPO=Path(__file__).resolve().parents[3]
-from scripts.jjp_ctau.lifetime.models import LIFETIME_MODELS,fit_signal_yields,integrate_model
+from ntuple_analyzer.mass_lifetime.lifetime import (LIFETIME_MODELS, fit_signal_yields, integrate_model,
+    fit_mass_extracted_object, read_mass_yields)
 from scripts.jjp_ctau.plotting.density import plot_log_yield_points, log_yield_note
 
 OBJECTS=('Jpsi_1','Jpsi_2','Phi')
@@ -42,7 +43,7 @@ def plot_fit(ax,edges,y,errors,fit,log=True,all_signed=True):
     ax.grid(alpha=.15)
     return audit
 
-def plots(obj,edges,y,cov,fits,out):
+def plots(obj,edges,y,cov,fits,out,caption='Work In Progress'):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -53,7 +54,7 @@ def plots(obj,edges,y,cov,fits,out):
     fig.subplots_adjust(left=.09,right=.98,bottom=.09,top=.89,hspace=.45,wspace=.28)
     for ax,fit in zip(axes.flat,fits.values()):
         audit=plot_fit(ax,edges,y,errors,fit)
-        hep.cms.label('Work In Progress',data=True,loc=0,ax=ax,fontsize=13,rlabel='')
+        hep.cms.label(caption,data=True,loc=0,ax=ax,fontsize=13,rlabel='')
         ax.set_title(MODEL_LABELS[fit['model']],fontsize=15,pad=30)
         pv=fit['pvalue_approx'];ptext=f'{pv:.2g}' if pv is not None else 'undefined'
         ax.text(.98,.97,f"$\\chi^2$/ndof = {fit['chi2']:.1f}/{fit['ndof']}; p ≈ {ptext}\n{('BOUNDARY / HESSIAN FLAG' if not fit.get('convergence_valid',False) else 'POOR LIFETIME GOF' if fit['status']=='flagged' else 'NUMERICALLY USABLE')}",
@@ -71,7 +72,7 @@ def plots(obj,edges,y,cov,fits,out):
         fig,axes=plt.subplots(2,1,figsize=(9,9),sharex=True,gridspec_kw={'height_ratios':[2,1]})
         fig.subplots_adjust(left=.15,right=.96,bottom=.10,top=.84,hspace=.10)
         audit=plot_fit(axes[0],edges,y,errors,fit)
-        hep.cms.label('Work In Progress',data=True,loc=0,ax=axes[0],fontsize=16,rlabel='')
+        hep.cms.label(caption,data=True,loc=0,ax=axes[0],fontsize=16,rlabel='')
         axes[0].legend(fontsize=11,loc='upper right');axes[0].set_xlabel('')
         axes[1].plot((edges[:-1]+edges[1:])/2,np.asarray(fit['diagonal_pulls'],float),'o',markersize=3,color='black')
         axes[1].axhline(0,color='.6',lw=.8);axes[1].set_yscale('linear')
@@ -129,13 +130,7 @@ def main(argv=None):
         obj,source=override.split('=',1)
         if obj not in args.objects:raise ValueError('Object override must be among requested objects')
         sources[obj]=Path(source)
-    data={obj:json.loads(path.read_text()) for obj,path in sources.items()}
-    for obj,record in data.items():
-        if not record['fit'].get('numerical_covariance_usable',record['fit']['accepted_covariance']):
-            raise ValueError(f'{obj}: first-stage fit covariance was not accepted; no second-stage fit run')
-        pvalue=record.get('gof',{}).get('pearson_pvalue')
-        if (pvalue is None or pvalue<.01 or record['fit'].get('shape_at_boundary') or record['fit'].get('signal_boundary_bins')) and not args.allow_exploratory:
-            raise ValueError(f'{obj}: inadequate/boundary shared mass fit; --allow-exploratory is required')
+    data = read_mass_yields(sources, args.allow_exploratory)
     args.output_dir.mkdir(parents=True,exist_ok=args.append_new_objects)
     summary={'created_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
              'input_dir':str(args.input_dir),'output_dir':str(args.output_dir),'objects':{},
@@ -145,17 +140,12 @@ def main(argv=None):
         if Path(summary['input_dir']).resolve()!=args.input_dir.resolve():raise ValueError('Cannot append from different input directory')
         if set(summary['objects']) & set(args.objects):raise ValueError('Refusing to replace existing fitted objects')
     for obj,record in data.items():
-        edges=np.array(record['edges_cm']);y=np.array(record['signal_yields']);cov=np.array(record['signal_yield_covariance'])
-        fits={}
-        for kind in LIFETIME_MODELS:
-            fits[kind]=fit_signal_yields(y,cov,edges,kind)
-            fits[kind]['extraction_measurement_accepted']=False
-            fits[kind]['mass_extraction_qualification']='Exploratory: shared mass-model GOF inadequate'
-            fits[kind]['mass_extraction_boundary_flags']={'signal_bins':record['fit'].get('signal_boundary_bins',[]),'shape_parameters':record['fit'].get('shape_at_boundary',[])}
-            fit=fits[kind]
-            print(f"{obj} {kind}: chi2/ndof={fit['chi2']:.3f}/{fit['ndof']} {fit['status']} {'; '.join(fit['flags'])}",flush=True)
-        summary['objects'][obj]={'source_yields':str(sources[obj]),'mass_fit':record['fit'],'mass_gof':{k:v for k,v in record.get('gof',{}).items() if k.startswith('global_') or k.startswith('pearson_')},'extraction_measurement_accepted':False,
-                                 'signal_yields':y.tolist(),'signal_yield_covariance':cov.tolist(),'edges_cm':edges.tolist(),'fits':fits}
+        summary['objects'][obj] = fit_mass_extracted_object(obj, record, sources[obj])
+        saved = summary['objects'][obj]
+        edges = np.asarray(saved['edges_cm'])
+        y = np.asarray(saved['signal_yields'])
+        cov = np.asarray(saved['signal_yield_covariance'])
+        fits = saved['fits']
         if not args.skip_plots:plots(obj,edges,y,cov,fits,args.output_dir)
         (args.output_dir/'lifetime_fits.json').write_text(json.dumps(clean(summary),indent=2,allow_nan=False)+'\n')
     if args.report and not args.skip_plots:write_report(summary,args.report)

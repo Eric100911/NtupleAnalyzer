@@ -43,12 +43,18 @@ uses each class training partition, freezes the training normalization, and
 applies those maps to other partitions. Signed data sWeights remain the target.
 
 Data requires `inputs.data_selection_manifest` with selection ID, deduplication,
-candidate ordering/index branch, exact mass windows and actual event-identity
-branches. `inputs.selected_data: {path: ..., schema: legacy_selected}` means a
-scalar `selected`/`sel_*` table. `inputs.raw_data` accepts a raw ROOT file or a JSON/YAML files-list manifest and invokes the shared selector on
-`X_data`, preserves event identity and candidate index, and coherently orders
-J/psi momenta and masses by pT. Feature construction computes rapidity from
-momentum/mass; changing a tree name never substitutes for candidate selection.
+candidate ordering, the candidate index branch, exact mass windows, and actual
+event-identity branches. `inputs.selected_data: {path: ..., schema: legacy_selected}`
+selects an existing scalar `selected` table with `sel_*` branches. The stage
+copies that file with all its existing columns.
+
+`inputs.raw_data` accepts a raw ROOT file or a JSON/YAML files-list manifest.
+The selector reads `X_data` or `mkcands/X_data`, preserves event identity and the
+candidate index, and applies one stored-pT permutation to the paired J/ψ
+observables. The output includes `jpsi_swapped` and the mass, momentum, pT,
+signed beamspot cτ and cτ uncertainty for each resonance. Classifier features
+continue to derive rapidity from momentum and mass. The same scalar output
+can feed the [JJP mass–lifetime workflow](jjp_ctau/README.md).
 
 `fit.mode` supports `data`, `toy` and `signal-control`; `fit.mixture` supports
 `fitted` or `fixed`. Fixed mode requires six normalized nonnegative

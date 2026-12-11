@@ -29,6 +29,7 @@ WORKFLOWS = {
     'mc-ancestry': ('mc.ancestry', 'Compare φ ancestry and lifetime tails'),
     'prefit': ('lifetime.prefit', 'Calibrate lifetime PDFs using explicit controls'),
     'joint-fit': ('joint.fit', 'Fit the 3D, 5D or 6D model'),
+    'joint-replot': ('joint.replot', 'Render saved joint-fit projections'),
     'closure': ('validation.closure', 'Run the synthetic calibration and joint-fit closure'),
 }
 
@@ -59,5 +60,3 @@ def main(argv=None):
 
 if __name__ == '__main__':
     sys.exit(main())
-
-\n

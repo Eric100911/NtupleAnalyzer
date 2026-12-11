@@ -150,6 +150,7 @@ def summarize(bundle, result, edges, seed, attempts):
                    'signal_boundary_bins':[i for i,b in enumerate(bins) if b['signal_at_boundary']],
                    'shape_at_boundary':[p['name'] for p in [parameter_record(final.at(i)) for i in range(len(names))] if p['at_boundary'] and not p['name'].startswith(('Nsig_','Nbkg_'))]},
             'gof':{'mass_edges_GeV':mass_edges.tolist(),'observed':observed.tolist(),'expected':expected.tolist(),
+                   'signal_mass_probabilities':sigprob,'background_mass_probabilities':bkgprob,
                    'global_poisson_deviance':float(2*terms.sum()),'global_pearson_chi2_expected_ge_5':pearson,
                    'pearson_ndof':ndf,'pearson_pvalue':float(chi2.sf(pearson,ndf)) if ndf>0 else None,
                    'pearson_cells_used':int(good.sum()),'cells_below_5_expected':int((~good).sum()),
@@ -226,12 +227,12 @@ def main(argv=None):
     output=Path(args.output_dir);output.mkdir(parents=True,exist_ok=False)
     edges=np.asarray(args.edges,float);object_edges=resolve_object_edges(args.objects,edges,args.object_edges)
     print('Loading selected scalar masses/pt/ctau/ctauErr with synchronous uproot executors',flush=True)
-    data,source=load_mass_ctau_selected(args.input,args.tree,args.max_entries)
-    print(json.dumps(source),flush=True)
-    domain=np.ones(source['rows_read'],bool)
-    for obj in OBJECTS:
-        x=data[obj+'_mass'];lo,hi=WINDOWS[obj]['domain'];domain&=np.isfinite(x)&(x>=lo)&(x<=hi)
-    rows=int(domain.sum());data={k:v[domain] for k,v in data.items()}
+    from ntuple_analyzer.mass_lifetime.binned_mass import load_selected_mass_data
+
+    data, source = load_selected_mass_data(args.input, args.tree, args.max_entries)
+    rows = source.pop('mass_domain_rows')
+    source.pop('excluded_mass_domain_rows')
+    print(json.dumps(source), flush=True)
     overview={'input':str(Path(args.input).resolve()),'source':source,'population':'Original selected rows with all three masses in existing fit_splot domains; pT-order Jpsi mass, momentum, ctau and ctauErr together. Each fit includes the other resonances inclusively within these domains.',
               'mass_domains_GeV':{o:WINDOWS[o]['domain'] for o in OBJECTS},'mass_domain_rows':rows,'excluded_mass_domain_rows':source['rows_read']-rows,
               'weights':None,'additional_mass_signal_windows':None,'ctauErr_selection':None,'edges_cm':edges.tolist(),'object_edges_cm':{obj:value.tolist() for obj,value in object_edges.items()},'objects':{}}

@@ -5,8 +5,9 @@ PYTHON ?= python3
 JOBS ?= 1
 export NTUPLE_CONFIG := $(CONFIG)
 export NTUPLE_JOBS := $(JOBS)
-.PHONY: plan training validation plots acceptance efficiency correction
+MASS_LIFETIME_TARGETS := mass-binned lifetime-fit joint-fit mass-lifetime-plots mass-lifetime
+.PHONY: $(MASS_LIFETIME_TARGETS) plan training validation plots acceptance efficiency correction
 plan:
 	$(PYTHON) -m ntuple_analyzer --config "$$NTUPLE_CONFIG" plan
-training validation plots acceptance efficiency correction:
+training validation plots acceptance efficiency correction $(MASS_LIFETIME_TARGETS):
 	$(PYTHON) -m ntuple_analyzer --config "$$NTUPLE_CONFIG" run --target $@ --jobs "$$NTUPLE_JOBS"
