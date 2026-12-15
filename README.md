@@ -13,10 +13,10 @@ python3 -m ntuple_analyzer --config configs/analysis/jjp.yaml status
 |---|---|
 | 训练、效率、修正、验证和绘图 | [统一工作流](#unified-analysis-interface) |
 | JJP 质量与寿命拟合 | [拟合配置与 Make 目标](docs/jjp_ctau/README.md) |
-| 完整 assocPV 合并与独立 sPlot | `python3 -m scripts.kinematics.merge_apply_cuts` 和 `python3 -m scripts.kinematics.fit_splot` |
+| 合并、sPlot 和加权运动学 | [merge → splot → kinematics](docs/Unified_Kinematics_Stages.md) |
 | 原始 MC 效率与分片 | [效率处理指南](docs/TPS_Efficiency_Processing.md) |
-| 系统不确定度 | `python3 -m uncertainty_workflow --help` |
-| 多步 Shell 任务 | [scripts/launchers/](scripts/launchers/) |
+| JJP 系统误差 | [systematics](docs/Unified_Kinematics_Stages.md#jjp-系统误差) |
+| 批处理和环境工具 | [scripts/launchers/](scripts/launchers/) |
 
 独立 Python 工具按包路径运行。例如，`scripts/efficiency/run_efficiency.py` 对应
 `python3 -m scripts.efficiency.run_efficiency --help`。专项研究和诊断分别在
@@ -262,41 +262,22 @@ MC 样本之间的效率 map 比较（纯 MC-MC，不含 data）：
 
 ## 本地运行
 
-JJP data 全流程：
+选择 [JJP 配置](configs/analysis/jjp_kinematics.example.yaml) 或
+[JYP 配置](configs/analysis/jyp_kinematics.example.yaml)，替换输入路径并设置独立输出目录。
+`kinematics` 自动运行所需的合并和 sPlot。已有 selected 或 weighted ROOT 时，可直接
+从相应阶段开始。输入、产物和权重约定见[运行指南](docs/Unified_Kinematics_Stages.md)。
 
 ```bash
-./scripts/launchers/run_jjp_analysis.sh
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+cfg=configs/analysis/jjp_kinematics.example.yaml
+make CONFIG="$cfg" TARGET=kinematics plan
+make CONFIG="$cfg" kinematics
+make CONFIG="$cfg" systematics
 ```
 
-JYP data 全流程：
-
-```bash
-./scripts/launchers/run_jyp_analysis.sh
-```
-
-只跑 merge：
-
-```bash
-./scripts/launchers/run_assoc_merge.sh --channel JJP --dataset data
-./scripts/launchers/run_assoc_merge.sh --channel JYP --dataset mc --sample DPS_3
-./scripts/launchers/run_assoc_merge.sh --channel JJY --dataset mc --sample DPS_1 -j 1
-./scripts/launchers/run_assoc_merge.sh --channel JJY --dataset mc --sample DPS_2 -j 1
-./scripts/launchers/run_assoc_merge.sh --channel JJY --dataset data -j 1
-```
-
-只跑拟合：
-
-```bash
-./scripts/launchers/run_assoc_fit.sh --channel JJP --dataset data
-./scripts/launchers/run_assoc_fit.sh --channel JJY --dataset mc --sample DPS_1 -j 1
-```
-
-只跑加权画图：
-
-```bash
-./scripts/launchers/run_assoc_plots.sh --channel JYP --dataset data
-./scripts/launchers/run_assoc_plots.sh --channel JJY --dataset mc --sample DPS_1
-```
+单独合并或拟合时将目标改为 `merge` 或 `splot`。批量运行 JJP、JYP 可将
+`CONFIG` 指向[多通道配置](configs/analysis/kinematics_channels.example.yaml)。
+JJY 数据可合并，JJY MC 支持完整运动学流程。
 
 ## HTCondor
 
@@ -816,8 +797,8 @@ python3 -m ntuple_analyzer --config configs/analysis/jjp.yaml \
 executes exactly one stage after checking accepted prerequisites. Targets include
 `training`, `plots`, `validation`, `efficiency`, `acceptance`, and `correction`.
 Adapters reject unsupported channel/stage combinations and incompatible physics
-metadata. Public channels remain JJP, JYP and JJY; current numerical adapters
-support JJP. External artifacts must be named explicitly in `inputs`; historical
+metadata. The classifier, efficiency, systematics and mass–lifetime adapters
+require JJP. The kinematics stages also support JYP and JJY MC, plus JJY data merge. External artifacts must be named explicitly in `inputs`; historical
 cache directories are never selected automatically.
 
 Each stage is published under `RUN/stages/NAME` only after required outputs and
@@ -826,7 +807,7 @@ deleted PNG or parquet invalidates completion. Failed/rejected attempts remain
 in `RUN/attempts`, with separate `RUN/status` records; numerical acceptance does
 not establish heldout closure or inference validity. Per-stage configuration
 files change only with their relevant settings, so plot caption changes do not
-invalidate training. Existing scientific launchers remain available.
+invalidate training. Standalone Python modules remain available under `scripts/`.
 
 See [the workflow proposal](docs/Unified_Analysis_Workflow_Proposal_20261117.md)
 for schema, statistical boundaries and the staged migration scope.

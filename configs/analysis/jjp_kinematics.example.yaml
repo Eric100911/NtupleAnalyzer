@@ -1,0 +1,21 @@
+schema_version: ntuple-analyzer-analysis/v1
+channel: JJP
+dataset: data
+run_dir: ../../runs/jjp_kinematics
+inputs:
+  raw_data: /replace/jjp_data.root
+  # To start at a later stage, supply the corresponding existing tree.
+  # selected_data: /replace/jjp_selected.root
+  # weighted_data: /replace/jjp_weighted.root
+merge:
+  jobs: 1
+  muon_id: soft
+splot:
+  jobs: 1
+  jpsi_background: exponential
+kinematics:
+  weight_branch: signal_sw
+systematics:
+  config: ../systematics/fit_variations.yaml
+  sources: [fit_background_model]
+  jobs: 1

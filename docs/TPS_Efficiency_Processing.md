@@ -170,7 +170,7 @@ shard cleanup until the merged coverage and configuration checks have passed.
 
 ## 4. Merge
 
-The DAG post node runs `scripts/launchers/run_jjp_efficiency_merge_only.sh`, which performs the fail-closed merge and coverage audit in a private per-sample container, then hands off only the verified bundle as `<campaign-root>/<sample>`. Build derived products, correction maps, closure, and plots downstream after the verified CERN handoff.
+The DAG post node runs `scripts/launchers/run_jjp_efficiency_merge_only.sh`, which performs the fail-closed merge and coverage audit in a private per-sample container, then hands off only the verified bundle as `<campaign-root>/<sample>`. After verified delivery, use [the maps target](Unified_Efficiency_Stages.md) for derived products, optional plots and correction maps. Run closure downstream.
 
 The merge is fail-closed for duplicate or missing declared files, incomplete
 entry scans, incompatible production configurations, different efficiency

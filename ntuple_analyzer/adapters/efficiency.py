@@ -50,6 +50,9 @@ def stage_spec(stage, config, run_dir):
         dependencies = [] if refs.get('efficiency_products') else ['efficiency']
         inputs = _inventory(_source(config, run_dir)) if refs.get('efficiency_products') else []
         code += [str(ROOT / 'efficiency_workflow/products.py')]
+        if cfg.get('derived_plots'):
+            code += [str(ROOT / 'scripts/efficiency/build_derived_efficiency.py'),
+                     str(ROOT / 'efficiency_workflow/plotting.py')]
     elif stage == 'maps':
         dependencies = ['acceptance']
         code += [str(ROOT / 'efficiency_workflow/build_factorized_maps.py')]
@@ -125,6 +128,13 @@ def execute(stage, config, run_dir, output_dir):
             products = build_derived_efficiency_products(source, source)
             if not products: raise ValueError('No derived acceptance products built')
             detail['samples'][source.name] = list(products)
+            if cfg.get('derived_plots'):
+                plots = output_dir / 'plots' / source.relative_to(root)
+                _run(['-m', 'scripts.efficiency.build_derived_efficiency', '--plots-only',
+                      '--input-dir', source, '--derived-input-dir', source, '--output-dir', plots])
+                for manifest in plots.rglob('*.json'):
+                    manifest.write_text(manifest.read_text().replace(
+                        str(output_dir), str(run_dir / 'stages' / stage)))
     elif stage == 'maps':
         from efficiency_workflow.build_factorized_maps import build_factorized_maps, build_post_acceptance_maps
         source = run_dir / 'stages/acceptance/products'

@@ -2,6 +2,15 @@
 
 Guidance for coding agents working in this repository.
 
+## Analysis entry points
+
+Use `make CONFIG=... kinematics` for the assocPV merge → sPlot → weighted plots
+chain and `make CONFIG=... systematics` for JJP variations. See
+[the stage guide](docs/Unified_Kinematics_Stages.md) for input shortcuts,
+multi-channel execution and weighting. The classifier has its own fit and plots.
+Use `make CONFIG=... maps` after verified efficiency shard delivery.
+Keep site-specific workers in `scripts/launchers/`.
+
 ## Environment
 
 All Python/ROOT work requires the LCG 109a environment:

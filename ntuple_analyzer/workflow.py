@@ -8,13 +8,17 @@ import subprocess
 import sys
 import time
 import uuid
-from .config import MASS_LIFETIME_STAGES,STAGES,stage_config,write_if_changed
+from .config import KINEMATICS_STAGES,MASS_LIFETIME_STAGES,STAGES,stage_config,write_if_changed
 
 ALIASES={'training':'train','plots':'plot','correction':'correct','mass-lifetime':'mass-lifetime-plots'}
 DEFAULT_DEPS={'features':[],'select':[],'reweight':['features'],'train':['reweight'],'score':['train'],'templates':['score'],'fit':['templates'],'observable-fit':['fit'],'plot':['observable-fit'],'efficiency':[],'acceptance':['efficiency'],'maps':['acceptance'],'correct':['fit','maps'],'validation':['plot']}
 
 def adapter(stage):
-    if stage in MASS_LIFETIME_STAGES:
+    if stage in KINEMATICS_STAGES:
+        domain = 'kinematics'
+    elif stage == 'systematics':
+        domain = 'systematics'
+    elif stage in MASS_LIFETIME_STAGES:
         domain = 'mass_lifetime'
     else:
         domain = 'efficiency' if stage in ('efficiency','acceptance','maps','correct','validation') else 'classifier'
@@ -24,7 +28,7 @@ def stage_dir(config, stage): return Path(config['run_dir'])/'stages'/stage
 
 def spec(stage,config):
     if stage not in STAGES: raise ValueError('Unknown stage: '+stage)
-    if config['channel']!='JJP': raise ValueError(stage+' currently supports JJP only; '+config['channel']+' is unsupported')
+    if config['channel']!='JJP' and stage not in KINEMATICS_STAGES: raise ValueError(stage+' currently supports JJP only; '+config['channel']+' is unsupported')
     value=dict(adapter(stage).stage_spec(stage,config,Path(config['run_dir'])))
     for field in ('inputs','outputs','code'): value.setdefault(field,[])
     for output in value['outputs']:
@@ -174,7 +178,7 @@ def prepare(config,target):
         completed=completion(config,name)
         if completed: outputs += [stage_dir(config,name)/p for p in completed['outputs']]
         outputs=list(dict.fromkeys(outputs))
-        deps=[cfg,*map(Path,item['inputs']),*map(Path,item['code']),Path(__file__),Path(__file__).with_name('config.py')]
+        deps=[cfg,*(Path(x) for x in item['inputs'] if '://' not in str(x)),*map(Path,item['code']),Path(__file__),Path(__file__).with_name('config.py')]
         deps += [stage_dir(config,d)/'.complete.json' for d in item['dependencies']]
         if not completed:deps.append('FORCE')
         lines.append(' '.join(map(make_escape,outputs))+' &: '+' '.join(map(make_escape,deps)))

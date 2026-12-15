@@ -1,0 +1,4 @@
+schema_version: ntuple-analyzer-analysis/v1
+analyses:
+  - jjp_kinematics.example.yaml
+  - jyp_kinematics.example.yaml

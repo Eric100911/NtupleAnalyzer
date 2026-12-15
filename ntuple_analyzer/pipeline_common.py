@@ -1496,7 +1496,7 @@ def define_selected_columns(rdf, schema: DatasetSchema):
     cfg = CHANNEL_CONFIGS[schema.channel]
     for out_name, in_name in schema.selected_branch_map:
         target = f"sel_{out_name}"
-        if out_name.endswith("_Idx"):
+        if out_name.endswith(("_Idx", "_RecoKaonTrackIdx")):
             rdf = rdf.Define(target, f"TakeAtInt({in_name}, bestCandIdx)")
         else:
             rdf = rdf.Define(target, f"TakeAt({in_name}, bestCandIdx)")

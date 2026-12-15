@@ -1,7 +1,7 @@
 """Single public entry point; scientific dependencies remain lazy."""
 import argparse
 import json
-from .config import load_config, STAGES
+from .config import load_analyses, STAGES
 from . import workflow
 
 def main(argv=None):
@@ -16,13 +16,31 @@ def main(argv=None):
     commands.add_parser('status')
     args=parser.parse_args(argv)
     try:
-        config=load_config(args.config,args.run_dir)
-        if args.command=='status':print(json.dumps(workflow.status(config),indent=2));return 0
-        if args.command=='plan':
-            items=workflow.graph(config,args.target);workflow.validate_run_location(config,items)
-            print(json.dumps({'target':args.target,'run_dir':config['run_dir'],'stages':items,'status':workflow.status(config,items)},indent=2,default=str));return 0
-        if args.command=='stage':workflow.execute_stage(args.name,config);return 0
-        if args.jobs<1:raise ValueError('--jobs must be positive')
-        return workflow.run(config,args.target,args.jobs)
+        configs = load_analyses(args.config, args.run_dir)
+        if args.command in ("plan", "status"):
+            reports = {}
+            for config in configs:
+                if args.command == "status":
+                    report = workflow.status(config)
+                else:
+                    items = workflow.graph(config, args.target)
+                    workflow.validate_run_location(config, items)
+                    report = {"target": args.target, "run_dir": config["run_dir"],
+                              "stages": items, "status": workflow.status(config, items)}
+                reports[config["_config_path"]] = report
+            print(json.dumps(report if len(configs) == 1 else reports, indent=2, default=str))
+            return 0
+        if args.command == "stage":
+            if len(configs) != 1:
+                raise ValueError("stage requires one analysis config")
+            workflow.execute_stage(args.name, configs[0])
+            return 0
+        if args.jobs < 1:
+            raise ValueError("--jobs must be positive")
+        for config in configs:
+            code = workflow.run(config, args.target, args.jobs)
+            if code:
+                return code
+        return 0
     except (ValueError,RuntimeError,OSError,KeyError) as error:
         print('ntuple-analyzer: '+str(error),file=__import__('sys').stderr);return 2

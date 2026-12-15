@@ -1,0 +1,14 @@
+schema_version: ntuple-analyzer-analysis/v1
+channel: JYP
+dataset: data
+run_dir: ../../runs/jyp_kinematics
+inputs:
+  raw_data: /replace/jyp_data.root
+merge:
+  jobs: 1
+  jpsi_muon_id: soft
+  ups_muon_id: soft
+splot:
+  jobs: 1
+kinematics:
+  weight_branch: signal_sw
