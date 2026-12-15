@@ -20,8 +20,8 @@ from collections import OrderedDict
 import ROOT
 import uproot
 
-import fit_splot as fit_core
-from ntuple_pipeline_common import (
+from scripts.kinematics import fit_splot as fit_core
+from ntuple_analyzer.pipeline_common import (
     MUON_ID_BRANCHES,
     OUTPUT_BASE,
     build_root_string_vector,

@@ -26,12 +26,12 @@ TPS-Onia2MuMu output but with independent processing.
 ```
 Raw TPS-Onia2MuMu ntuples (EOS/xrootd)
   [tree: "mkcands/X_data" → array branches: Jpsi_1_*, Phi_*, muPx, etc.]
-  → merge_apply_cuts.py  [bestCandIdx, GEN-match filter, scalarize with TakeAt → sel_* branches, compute rapidity y]
+  → scripts/kinematics/merge_apply_cuts.py  [bestCandIdx, GEN-match filter, scalarize with TakeAt → sel_* branches, compute rapidity y]
     → jjp_{data,mc}_{sample}_selected.root   (tree: "selected", ~109 sel_ branches)
-      → fit_splot.py     [RooFit 3D mass fit → sPlot → signal_sw + per-component _sw branches]
+      → scripts/kinematics/fit_splot.py     [RooFit 3D mass fit → sPlot → signal_sw + per-component _sw branches]
         → jjp_{data,mc}_{sample}_weighted.root  (tree: "selected", full kinematics + sWeights)
-          → plot_weighted_distributions.py  [sWeighted 1D histograms + pair correlations]
-          → plot_kinematics_jjp.py          [pre-efficiency kinematics + data-MC overlays]
+          → scripts/kinematics/plot_weighted_distributions.py  [sWeighted 1D histograms + pair correlations]
+          → scripts/kinematics/plot_kinematics_jjp.py          [pre-efficiency kinematics + data-MC overlays]
 ```
 
 ### Pipeline 2: Efficiency Computation & Correction
@@ -39,7 +39,7 @@ Raw TPS-Onia2MuMu ntuples (EOS/xrootd)
 ```
 Raw TPS-Onia2MuMu MC ntuples (EOS/xrootd)
   [tree: "mkcands/X_data", branches: Jpsi_1_*, Jpsi_2_*, Phi_*, Pri_*, MC_GenPart_*, etc.]
-  → run_efficiency.py / cli_efficiency.py
+  → scripts/efficiency/run_efficiency.py / cli_efficiency.py
     [reads raw ntuples DIRECTLY — NO merge step, NO sel_ prefix]
     [per-object steps: fiducial→muonRECO→muonID→dimuon (J/ψ), fiducial→kaonRECO→kaonID→dikaon (φ)]
     [event-level steps: s_cand→hlt_event(inc. trig+filter)→four_muon_vtx→Pri_* (parallel)]
@@ -70,7 +70,7 @@ Raw TPS-Onia2MuMu MC ntuples (EOS/xrootd)
       │   └── plots/                       [2D efficiency heatmaps]
       └── manifest.json
 
-  → compute_efficiency_corrected_yield.py
+  → scripts/efficiency/compute_efficiency_corrected_yield.py
     [applies efficiency weights to data: w = 1/ε for each event]
     [factorized mode: w = 1/∏(ε_jpsi·ε_phi·ε_event) with coarse-bin fallback]
     [hybrid mode: w = 1/(A_jpsi_lead·A_jpsi_sublead·A_phi·ε_5d_post_acceptance)]
@@ -87,7 +87,7 @@ Primary channel: **JJP** (J/ψ J/ψ φ).  JYP (J/ψ Υ φ) and JJY (J/ψ J/ψ Υ
 | Path | Description |
 |------|-------------|
 | `../jjp_data_selected.root` | Data selected ntuple, 48,829 events, ~382 branches, NO sWeights |
-| `plots_kinematics/temp/jjp_data_weighted.root` | Data with sWeights (produced by fit_splot.py) |
+| `plots_kinematics/temp/jjp_data_weighted.root` | Data with sWeights (produced by scripts/kinematics/fit_splot.py) |
 
 ### Merged MC Selected Samples
 
@@ -101,7 +101,7 @@ Location: `/home/storage29/users/chiwang/JpsiJpsiPhi/MC_samples/selected-merged-
 | `jjp_mc_sps_cs_selected.root` | SPS_CS | 7,977 | 54M |
 | `jjp_mc_sps_g_selected.root` | SPS_G | 748 | 8.7M |
 
-These are **already GEN-matched** (merge_apply_cuts.py applies `PassSelectedJJPGenMatch` for JJP MC).
+These are **already GEN-matched** (scripts/kinematics/merge_apply_cuts.py applies `PassSelectedJJPGenMatch` for JJP MC).
 Tree name: `"selected"`. All events are true signal → weight=1 is valid for MC.
 These files have `sel_*` branches but **no sWeights** — use weight=1 everywhere for MC.
 
@@ -121,7 +121,7 @@ There are three branch name "dialects" in play:
 
 1. **Raw TPS-Onia2MuMu** (both current and v1.5): `Jpsi_1_*`, `Phi_*`, `muPx`, `MC_GenPart_*`, etc.
    — **no `sel_` prefix**.  This is what Pipeline 2 (efficiency) reads directly.
-2. **Pipeline 1 merged output** (`merge_apply_cuts.py`): `sel_Jpsi_1_*`, `sel_Phi_*`, etc.
+2. **Pipeline 1 merged output** (`scripts/kinematics/merge_apply_cuts.py`): `sel_Jpsi_1_*`, `sel_Phi_*`, etc.
    — scalarized copies with `sel_` prefix.  Used only by kinematics/sPlot, NOT by efficiency.
 3. **TPS-Onia2MuMu v1.5+ additions**: `SingleJpsi_*`, `SinglePhi_*`, `RecoKaonTrack_*`
    — new branches for proper per-object efficiency, not present in old ntuples.
@@ -194,8 +194,8 @@ index in their matched lists.
 ## Key Scripts
 
 Python entry points now live under `scripts/` and tests under `tests/`.
-Root-level Python files are temporary deprecation shims kept for command
-compatibility; prefer the canonical paths below for new docs and automation.
+Run Make or `python3 -m ntuple_analyzer` from the repository root. For standalone
+tools use `python3 -m scripts.<group>.<name>` and for shell jobs use `scripts/launchers/`.
 
 ### Pre-Efficiency Pipeline
 
@@ -212,7 +212,7 @@ compatibility; prefer the canonical paths below for new docs and automation.
 |--------|---------|
 | `scripts/kinematics/plot_kinematics_jjp.py` | **Pre-efficiency kinematics**: sWeighted data-only plots + data-MC overlay (all 5 MC samples overlaid, shape-normalized) |
 | `scripts/kinematics/plot_data_mc_comparison.py` | **Single-sample data/MC comparison** with χ²/ndf compatibility metrics and Data/MC ratio panel |
-| `scripts/kinematics/add_mc_weights.py` | Add `signal_sw=1.0` branch to GEN-matched MC files via RDataFrame (needed by plot_data_mc_comparison.py) |
+| `scripts/kinematics/add_mc_weights.py` | Add `signal_sw=1.0` branch to GEN-matched MC files via RDataFrame (needed by scripts/kinematics/plot_data_mc_comparison.py) |
 
 ### Efficiency Computation
 
@@ -255,22 +255,22 @@ compatibility; prefer the canonical paths below for new docs and automation.
 
 | Script | Purpose |
 |--------|---------|
-| `analyze_ntuple_JJP.py` | General JJP ntuple analysis |
-| `analyze_ntuple_JJP_window.py` | JJP analysis with mass window studies |
-| `analyze_ntuple_JYP.py` | JYP ntuple analysis |
-| `analyze_ntuple_JJY.py` | JJY ntuple analysis |
-| `compare_bbb_splot_sideband.py` | Compare sPlot results with sideband subtraction |
-| `study_splot_sideband_vertex_cuts.py` | Study vertex cut impact on sPlot sideband |
-| `plot_dionia_vtx_ctau_shape_study.py` | Vertex/ctau shape studies |
-| `plot_vertex_cut_pileup_study.py` | Vertex cut vs pileup study |
-| `plot_ntuple_results.py` | General ntuple result plotting |
-| `apply_genmatch_to_merged.py` | Retroactively apply GEN-match filter to merged MC files |
+| `scripts/studies/analyze_ntuple_JJP.py` | General JJP ntuple analysis |
+| `scripts/studies/analyze_ntuple_JJP_window.py` | JJP analysis with mass window studies |
+| `scripts/studies/analyze_ntuple_JYP.py` | JYP ntuple analysis |
+| `scripts/studies/analyze_ntuple_JJY.py` | JJY ntuple analysis |
+| `scripts/studies/compare_bbb_splot_sideband.py` | Compare sPlot results with sideband subtraction |
+| `scripts/studies/study_splot_sideband_vertex_cuts.py` | Study vertex cut impact on sPlot sideband |
+| `scripts/studies/plot_dionia_vtx_ctau_shape_study.py` | Vertex/ctau shape studies |
+| `scripts/studies/plot_vertex_cut_pileup_study.py` | Vertex cut vs pileup study |
+| `scripts/studies/plot_ntuple_results.py` | General ntuple result plotting |
+| `scripts/kinematics/apply_genmatch_to_merged.py` | Retroactively apply GEN-match filter to merged MC files |
 
 ### Shared Module
 
 | File | Purpose |
 |------|---------|
-| `ntuple_pipeline_common.py` | Shared configs: CHANNEL_CONFIGS, MC_SAMPLE_PATHS, DatasetSchema, ChannelConfig, define_selected_columns(), output path helpers |
+| `ntuple_analyzer/pipeline_common.py` | Shared configs: CHANNEL_CONFIGS, MC_SAMPLE_PATHS, DatasetSchema, ChannelConfig, define_selected_columns(), output path helpers |
 
 ## Efficiency Workflow Module (`efficiency_workflow/`)
 
@@ -381,7 +381,7 @@ plots.
 
 ```bash
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 build_derived_efficiency.py \
+  python3 -m scripts.efficiency.build_derived_efficiency \
     --input-dir ../merged_efficiency_output_20260601_01 \
     --output-dir stacked_jpsi_pt_absy_only_YYYYMMDD \
     --plot-scope stacked-jpsi-only --min-plot-total 1'
@@ -410,16 +410,16 @@ There are **three levels** of MC-data agreement assessment. The first two use th
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 # 1. Run sPlot on data → produces signal_sw branch
-python3 fit_splot.py --channel JJP --dataset data \
+python3 -m scripts.kinematics.fit_splot --channel JJP --dataset data \
   -i ../jjp_data_selected.root \
   -o plots_kinematics/temp/jjp_data_weighted.root \
   --plot-dir plots_kinematics/temp/fit -j 4
 
 # 2. Add signal_sw=1.0 to MC files (all true signal, no sWeights needed)
 #    Uses RDataFrame Snapshot — fast, multi-threaded
-python3 add_mc_weights.py
+python3 -m scripts.kinematics.add_mc_weights
 
-# 3. Create symlinks so plot_kinematics_jjp.py finds MC files
+# 3. Create symlinks so scripts/kinematics/plot_kinematics_jjp.py finds MC files
 #    (script expects names like JJP_DPS1_merged.root)
 mkdir -p plots_kinematics/temp/mc_links
 cd plots_kinematics/temp/mc_links
@@ -432,14 +432,14 @@ ln -sf $MC_DIR/jjp_mc_sps_g_selected.root JJP_SPS_G_merged.root
 cd ../../..
 
 # 4a. Type A: All-MC overlay on data (~30 kinematic variables)
-python3 plot_kinematics_jjp.py --mode comparison \
+python3 -m scripts.kinematics.plot_kinematics_jjp --mode comparison \
   --weighted-data plots_kinematics/temp/jjp_data_weighted.root \
   --mc-dir plots_kinematics/temp/mc_links \
   -o plots_kinematics --skip-splot --normalize shape
 
 # 4b. Type B: Single-MC ratio-panel (χ²/ndf + p-value) for high-stat samples
 for SAMPLE in DPS_1 DPS_2_CS SPS_CS; do
-  python3 plot_data_mc_comparison.py --channel JJP --mc-sample "$SAMPLE" \
+  python3 -m scripts.kinematics.plot_data_mc_comparison --channel JJP --mc-sample "$SAMPLE" \
     --data-input plots_kinematics/temp/jjp_data_weighted.root \
     --mc-input "plots_kinematics/temp/jjp_mc_$(echo $SAMPLE | tr '[:upper:]' '[:lower:]')_weighted.root" \
     --data-weight-branch signal_sw --mc-weight-branch signal_sw \
@@ -447,7 +447,7 @@ for SAMPLE in DPS_1 DPS_2_CS SPS_CS; do
 done
 ```
 
-### Level 1: Pre-Efficiency Kinematics (`plot_kinematics_jjp.py`)
+### Level 1: Pre-Efficiency Kinematics (`scripts/kinematics/plot_kinematics_jjp.py`)
 
 Normalized shape comparison of sWeighted data vs all 5 MC samples overlaid.
 - **Data**: sWeighted events (black errorbar points)
@@ -460,7 +460,7 @@ Normalized shape comparison of sWeighted data vs all 5 MC samples overlaid.
   Use `--mc-dir` to point to a directory with symlinks named accordingly, or edit the dict directly.
 - **MC weights**: The script's `load_branch_mc()` uses weight=1 internally — no weight branch needed.
 
-### Level 2: Single-Sample Data/MC with Ratio Panel (`plot_data_mc_comparison.py`)
+### Level 2: Single-Sample Data/MC with Ratio Panel (`scripts/kinematics/plot_data_mc_comparison.py`)
 
 Detailed comparison of sWeighted data against a single MC sample with quantitative metrics.
 - **Layout**: Two-panel (main distribution + Data/MC ratio)
@@ -470,7 +470,7 @@ Detailed comparison of sWeighted data against a single MC sample with quantitati
 - **Special handling**: ctau distributions get log-scale y-axis with adjusted range
 - **Ratio panel**: Data/MC with error bars; horizontal line at 1.0; y-range [0.4, 1.6]
 - **MC weight branch**: This script requires a weight branch in the MC tree.
-  Use `add_mc_weights.py` to add `signal_sw=1.0` via RDataFrame, or use `--mc-weight-branch`
+  Use `scripts/kinematics/add_mc_weights.py` to add `signal_sw=1.0` via RDataFrame, or use `--mc-weight-branch`
   with a branch that exists (GEN-matched MC → weight=1 everywhere).
 - **Output**: `plots_kinematics/comparison_ratio/{sample}/` (105 PDF + 105 PNG per sample)
 - **Typical targets**: DPS_1, DPS_2_CS, SPS_CS (skip DPS_2_G and SPS_G due to low stats)
@@ -483,15 +483,15 @@ Comparison of efficiency maps across MC subprocess samples (no data — pure MC-
 - **Max-pull plots**: `|ε(sample) − ε(nominal)| / √(σ²_sample + σ²_nominal)` → statistical significance of differences
 - **Yield comparison**: Bar chart of corrected yields per sample with error bars
 
-These are produced by `build_systematic_uncertainty.py` and visualized by `write_systematic_uncertainty_plots()`.
+These are produced by `scripts/efficiency/build_systematic_uncertainty.py` and visualized by `write_systematic_uncertainty_plots()`.
 
-### Helper: `add_mc_weights.py`
+### Helper: `scripts/kinematics/add_mc_weights.py`
 
 Adds `signal_sw=1.0` to GEN-matched MC selected files. Uses ROOT RDataFrame
 `Define("signal_sw", "1.0f")` + `Snapshot` — fast and multi-threaded.
 Output: `plots_kinematics/temp/jjp_mc_{sample}_weighted.root`.
 
-Required because `plot_data_mc_comparison.py` expects a weight branch in both
+Required because `scripts/kinematics/plot_data_mc_comparison.py` expects a weight branch in both
 data and MC trees. MC files from `selected-merged-v3` have no sWeights since
 all events are true signal (GEN-matched) → weight=1 is exact.
 
@@ -499,7 +499,7 @@ all events are true signal (GEN-matched) → weight=1 is exact.
 
 ```bash
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 compute_efficiency_corrected_yield.py \
+  python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
     --data-input ../jjp_data_selected.root \
     --efficiency-dir ../merged_efficiency_output_20260601_01 \
     --correction-mode factorized \
@@ -508,7 +508,7 @@ bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup
 
 # Hybrid mode: factorized acceptance × 5D post-acceptance efficiency
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 compute_efficiency_corrected_yield.py \
+  python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
     --data-input ../jjp_data_selected.root \
     --efficiency-dir ../merged_efficiency_output_20260601_01 \
     --correction-mode hybrid \
@@ -543,7 +543,7 @@ The flat `MC_GenPart_*` vectors store all relevant GEN particles (μ, K, J/ψ, �
 with mother-daughter linking via `MC_GenPart_motherPdgId` and internal ordering.
 
 In the **old** scheme (legacy code in this repo), GEN-matching was done by
-`merge_apply_cuts.py` via the `PassSelectedJJPGenMatch` flag, and only
+`scripts/kinematics/merge_apply_cuts.py` via the `PassSelectedJJPGenMatch` flag, and only
 `sel_*`-prefixed branches carried kinematic information.
 
 ## Ordering Convention
@@ -598,7 +598,7 @@ Produces everything from Run A plus `Jpsi_1_*`, `Jpsi_2_*`, `Phi_*`, `Pri_*`, HL
 
 ### 1. Place Ntuples on Storage
 
-Files must follow this layout so `prepare_efficiency_shards.py` can discover them:
+Files must follow this layout so `scripts/efficiency/prepare_efficiency_shards.py` can discover them:
 
 ```
 <sample_root>/<SAMPLE>/<integer_job_dir>/output_ntuple.root
@@ -618,9 +618,9 @@ on `submit.sh` — see step 3.
 
 | Setting | Default | Where defined |
 |---------|---------|---------------|
-| `sample_root` | `/eos/ihep/cms/store/user/xcheng/MC_Production_v3/output` | `prepare_efficiency_shards.py:12` |
-| `xrootd_host` | `root://cceos.ihep.ac.cn:1094//` | `prepare_efficiency_shards.py:13` |
-| `samples` | `JJP_DPS1,JJP_DPS2_CS,JJP_DPS2_G,JJP_SPS_CS,JJP_SPS_G` | `prepare_efficiency_shards.py:14` |
+| `sample_root` | `/eos/ihep/cms/store/user/xcheng/MC_Production_v3/output` | `scripts/efficiency/prepare_efficiency_shards.py:12` |
+| `xrootd_host` | `root://cceos.ihep.ac.cn:1094//` | `scripts/efficiency/prepare_efficiency_shards.py:13` |
+| `samples` | `JJP_DPS1,JJP_DPS2_CS,JJP_DPS2_G,JJP_SPS_CS,JJP_SPS_G` | `scripts/efficiency/prepare_efficiency_shards.py:14` |
 | `tree_path` | `mkcands/X_data` | `efficiency_workflow/efficiency.py:317`, `efficiency_workflow/config.py:12` |
 | `analysis_mode` | `JpsiJpsiPhi` | `efficiency_workflow/efficiency.py:316` |
 
@@ -636,7 +636,7 @@ These replace the pT/eta-based kaonID for v2.0 ntuples.
 
 **Binning edges** (pT, rapidity): `efficiency_workflow/efficiency.py:303-311`
 (`EfficiencyBinning`). Changing binning only requires rebuilding maps from existing
-parquet files (`rebuild_efficiency_maps.py`).
+parquet files (`scripts/efficiency/rebuild_efficiency_maps.py`).
 
 ### 3. VOMS Proxy
 
@@ -667,7 +667,7 @@ Supports: `--sample all` or comma-separated list, `--xrootd-host`, `--sample-roo
 `--efficiency-backend vectorized|python-loop`.
 
 What happens automatically:
-1. `prepare_efficiency_shards.py` — discovers ntuple files, groups into shards, writes queue file
+1. `scripts/efficiency/prepare_efficiency_shards.py` — discovers ntuple files, groups into shards, writes queue file
 2. `build_runtime_tarball.sh` — packages the git-tracked source tree into `condor/runtime/`
 3. `generate_efficiency_dag.py` — writes a DAG with N shard nodes + 1 POST node (+ optional CLEANUP)
 4. `condor_submit_dag` — submits the DAG
@@ -682,8 +682,8 @@ Each shard job produces under `<output>/shards/<sample>/shard_XXXX/`:
 ### 6. POST Node (Merge + Derived)
 
 After all shards for a sample complete, the POST job runs:
-1. `merge_efficiency_shards.py` — concatenates shard parquets, rebuilds binned `efficiency_maps.parquet`
-2. `build_derived_efficiency.py` — produces acceptance, conditional, per-object, stacked-J/ψ maps + plots
+1. `scripts/efficiency/merge_efficiency_shards.py` — concatenates shard parquets, rebuilds binned `efficiency_maps.parquet`
+2. `scripts/efficiency/build_derived_efficiency.py` — produces acceptance, conditional, per-object, stacked-J/ψ maps + plots
 
 Final output under `<output>/<sample>/`:
 ```
@@ -734,8 +734,8 @@ available branches:
 
 | Branch | Source | Description |
 |--------|--------|-------------|
-| `signal_sw` | fit_splot.py | sWeight for the signal component (sum of all signal fractions) |
-| `jpsi_jpsi_phi_sw` | fit_splot.py | sWeight for the J/ψ J/ψ φ signal component |
-| `*_sw` | fit_splot.py | Per-component sWeights (background, signal sub-components) |
-| `effcorr_w` | compute_efficiency_corrected_yield.py | Efficiency correction weight (1/ε) |
-| `effcorr_w_err` | compute_efficiency_corrected_yield.py | Efficiency correction weight uncertainty |
+| `signal_sw` | scripts/kinematics/fit_splot.py | sWeight for the signal component (sum of all signal fractions) |
+| `jpsi_jpsi_phi_sw` | scripts/kinematics/fit_splot.py | sWeight for the J/ψ J/ψ φ signal component |
+| `*_sw` | scripts/kinematics/fit_splot.py | Per-component sWeights (background, signal sub-components) |
+| `effcorr_w` | scripts/efficiency/compute_efficiency_corrected_yield.py | Efficiency correction weight (1/ε) |
+| `effcorr_w_err` | scripts/efficiency/compute_efficiency_corrected_yield.py | Efficiency correction weight uncertainty |

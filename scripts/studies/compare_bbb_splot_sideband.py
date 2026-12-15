@@ -36,10 +36,10 @@ import numpy as np
 import ROOT
 import uproot
 
-import fit_splot as fit_core
-import fit_splot_with_kinematic_cuts as cut_flow
-import plot_weighted_distributions as plot_helpers
-from ntuple_pipeline_common import (
+from scripts.kinematics import fit_splot as fit_core
+from scripts.kinematics import fit_splot_with_kinematic_cuts as cut_flow
+from scripts.kinematics import plot_weighted_distributions as plot_helpers
+from ntuple_analyzer.pipeline_common import (
     default_merged_output,
     default_plot_dir,
     default_weighted_output,

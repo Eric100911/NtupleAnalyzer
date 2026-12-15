@@ -26,7 +26,7 @@ try:
 except ImportError:
     uproot = None
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     OUTPUT_BASE,
     TREE_NAME,
     default_merged_output,

@@ -27,7 +27,7 @@ import mplhep as hep
 import numpy as np
 import uproot
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     CHANNEL_CONFIGS,
     default_plot_dir,
     default_weighted_output,

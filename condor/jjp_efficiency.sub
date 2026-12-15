@@ -16,7 +16,7 @@ COPY_TIMEOUT = 180
 WORKER_TIMEOUT = 180
 SHARD_QUEUE = jjp_efficiency_queue.txt
 
-arguments = "run_jjp_efficiency_shard.sh --sample $(SAMPLE) --shard-index $(SHARD_INDEX) --shard-manifest $(SHARD_MANIFEST) --output-dir $(OUTPUT_DIR) --remote-access-mode $(REMOTE_ACCESS_MODE) --efficiency-backend $(EFFICIENCY_BACKEND) --stage-retries $(STAGE_RETRIES) --copy-timeout $(COPY_TIMEOUT) --worker-timeout $(WORKER_TIMEOUT) --skip-plots"
+arguments = "scripts/launchers/run_jjp_efficiency_shard.sh --sample $(SAMPLE) --shard-index $(SHARD_INDEX) --shard-manifest $(SHARD_MANIFEST) --output-dir $(OUTPUT_DIR) --remote-access-mode $(REMOTE_ACCESS_MODE) --efficiency-backend $(EFFICIENCY_BACKEND) --stage-retries $(STAGE_RETRIES) --copy-timeout $(COPY_TIMEOUT) --worker-timeout $(WORKER_TIMEOUT) --skip-plots"
 
 log_dir = logs/jjp_efficiency
 output = $(log_dir)/jjp_efficiency_$(SAMPLE)_$(SHARD_INDEX)_$(Cluster)_$(Process).out

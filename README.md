@@ -1,12 +1,28 @@
 # NtupleAnalyzer assocPV Workflow
 
-The unified `python3 -m ntuple_analyzer` CLI and GNU Make execution graph are
-implemented; see [usage and configuration examples](#unified-analysis-interface).
-The original integration audit and implementation status are recorded in the
-[workflow proposal](docs/Unified_Analysis_Workflow_Proposal_20261117.md).
-The bin-width-normalized signal-mixture renderer and saved-result replot CLI are
-implemented; [regenerated plots](differential_yield_20261117/README.md) include
-eight data comparisons and 54 meeting-report distributions.
+从仓库根目录运行。配置驱动的分析使用 [Make 和统一 CLI](#unified-analysis-interface)。
+先查看执行计划，再按需要运行对应目标。
+
+```bash
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+make CONFIG=configs/analysis/jjp.yaml plan
+python3 -m ntuple_analyzer --config configs/analysis/jjp.yaml status
+```
+
+| 任务 | 入口 |
+|---|---|
+| 训练、效率、修正、验证和绘图 | [统一工作流](#unified-analysis-interface) |
+| JJP 质量与寿命拟合 | [拟合配置与 Make 目标](docs/jjp_ctau/README.md) |
+| 完整 assocPV 合并与独立 sPlot | `python3 -m scripts.kinematics.merge_apply_cuts` 和 `python3 -m scripts.kinematics.fit_splot` |
+| 原始 MC 效率与分片 | [效率处理指南](docs/TPS_Efficiency_Processing.md) |
+| 系统不确定度 | `python3 -m uncertainty_workflow --help` |
+| 多步 Shell 任务 | [scripts/launchers/](scripts/launchers/) |
+
+独立 Python 工具按包路径运行。例如，`scripts/efficiency/run_efficiency.py` 对应
+`python3 -m scripts.efficiency.run_efficiency --help`。专项研究和诊断分别在
+[scripts/studies/](scripts/studies/) 和 [scripts/diagnostics/](scripts/diagnostics/)。
+根目录的旧入口已移除。迁移外部作业时，请同时更新命令、Python 导入和 Shell 路径。
+重新生成 Condor DAG 和运行包，确保提交文件与工作节点使用同一套路径。
 
 这个包现在按 assocPV merge/fit/plot 和 JJP efficiency 工作流运行。公开 channel 名称固定为：
 
@@ -18,24 +34,18 @@ eight data comparisons and 54 meeting-report distributions.
 
 主分析分 4 条工作流：
 
-1. `merge_apply_cuts.py`
+1. `scripts/kinematics/merge_apply_cuts.py`
    合并全部 ntuple，做 assocPV 动力学 cut，事件内选最佳候选，输出带原始 branch 和统一 `sel_*` 标量分支的 ROOT 文件。
-2. `fit_splot.py`
+2. `scripts/kinematics/fit_splot.py`
    对 cut 后样本做质量拟合和 `sPlot`，输出拟合图，并把 `signal_sw` 与各个 yield 的 sWeight 回写到 ROOT 文件。
-3. `plot_weighted_distributions.py`
+3. `scripts/kinematics/plot_weighted_distributions.py`
    用 `signal_sw` 为权重绘制所有 `sel_*` 物理量分布，并合并原有关联图功能。
-4. Efficiency pipeline (`run_efficiency.py` → `merge_efficiency_shards.py` → `build_derived_efficiency.py` → `compute_efficiency_corrected_yield.py`)
+4. Efficiency pipeline (`scripts/efficiency/run_efficiency.py` → `scripts/efficiency/merge_efficiency_shards.py` → `scripts/efficiency/build_derived_efficiency.py` → `scripts/efficiency/compute_efficiency_corrected_yield.py`)
    从 GEN 级 ntuple 直接计算 J/ψ+J/ψ+φ 的 acceptance 和逐步 conditional efficiency，输出 binned maps 和 CMS-style plots，最终计算 efficiency-corrected signal yield。
 
 所有默认输出都写到：
 
 `/eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV`
-
-推荐运行环境：
-
-```bash
-source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
-```
 
 ## 输入路径
 
@@ -90,68 +100,68 @@ source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 | 脚本 | 用途 |
 |------|------|
-| [ntuple_pipeline_common.py](ntuple_pipeline_common.py) | 共享 channel config, input discovery, C++ RDataFrame helpers |
-| [merge_apply_cuts.py](merge_apply_cuts.py) | 合并 + assocPV cuts + best-candidate selection |
-| [fit_splot.py](fit_splot.py) | 质量拟合 + sPlot sWeights |
-| [plot_weighted_distributions.py](plot_weighted_distributions.py) | sWeight-weighted 运动学分布 + pair Δy/Δφ 2D 关联图 |
+| [ntuple_analyzer/pipeline_common.py](ntuple_analyzer/pipeline_common.py) | 共享 channel config, input discovery, C++ RDataFrame helpers |
+| [merge_apply_cuts.py](scripts/kinematics/merge_apply_cuts.py) | 合并 + assocPV cuts + best-candidate selection |
+| [fit_splot.py](scripts/kinematics/fit_splot.py) | 质量拟合 + sPlot sWeights |
+| [plot_weighted_distributions.py](scripts/kinematics/plot_weighted_distributions.py) | sWeight-weighted 运动学分布 + pair Δy/Δφ 2D 关联图 |
 
 ### MC-Data 一致性检查
 
 | 脚本 | 用途 |
 |------|------|
-| [plot_kinematics_jjp.py](plot_kinematics_jjp.py) | **Pre-efficiency kinematics**: sWeight data-only + data-MC overlay（5 个 MC 样本叠加，shape-normalized 比较） |
-| [plot_data_mc_comparison.py](plot_data_mc_comparison.py) | **单样本 data/MC 比较**: 双面板（分布 + Data/MC ratio），带 χ²/ndf 兼容性检验和 p-value |
-| [add_mc_weights.py](add_mc_weights.py) | 给 GEN-matched MC 文件加 `signal_sw=1.0` 分支（RDataFrame Snapshot）— 供 plot_data_mc_comparison.py 使用 |
+| [plot_kinematics_jjp.py](scripts/kinematics/plot_kinematics_jjp.py) | **Pre-efficiency kinematics**: sWeight data-only + data-MC overlay（5 个 MC 样本叠加，shape-normalized 比较） |
+| [plot_data_mc_comparison.py](scripts/kinematics/plot_data_mc_comparison.py) | **单样本 data/MC 比较**: 双面板（分布 + Data/MC ratio），带 χ²/ndf 兼容性检验和 p-value |
+| [add_mc_weights.py](scripts/kinematics/add_mc_weights.py) | 给 GEN-matched MC 文件加 `signal_sw=1.0` 分支（RDataFrame Snapshot）— 供 scripts/kinematics/plot_data_mc_comparison.py 使用 |
 
 ### Efficiency 计算 pipeline
 
 | 脚本 | 用途 |
 |------|------|
-| [run_efficiency.py](run_efficiency.py) | 效率计算入口 |
-| [prepare_efficiency_shards.py](prepare_efficiency_shards.py) | 准备 Condor shard 列表 |
-| [merge_efficiency_shards.py](merge_efficiency_shards.py) | 合并 shard 输出 |
-| [rebuild_efficiency_maps.py](rebuild_efficiency_maps.py) | 从已有 gen/event parquet 重建 efficiency maps（非覆盖式） |
-| [build_derived_efficiency.py](build_derived_efficiency.py) | 构建 derived 产品: acceptance, conditional, per-object, stacked, pair-level maps + plots；`--plot-scope stacked-jpsi-only` 只画 stacked J/ψ |
-| [build_systematic_uncertainty.py](build_systematic_uncertainty.py) | 计算 subprocess envelope systematics（ratio, envelope half-width, max-pull） |
-| [build_response_classification.py](build_response_classification.py) | 构建 response matrix 分类用于效率修正诊断 |
-| [print_cutflow.py](print_cutflow.py) | 打印格式化的 cutflow 表格（text / LaTeX / CSV） |
+| [run_efficiency.py](scripts/efficiency/run_efficiency.py) | 效率计算入口 |
+| [prepare_efficiency_shards.py](scripts/efficiency/prepare_efficiency_shards.py) | 准备 Condor shard 列表 |
+| [merge_efficiency_shards.py](scripts/efficiency/merge_efficiency_shards.py) | 合并 shard 输出 |
+| [rebuild_efficiency_maps.py](scripts/efficiency/rebuild_efficiency_maps.py) | 从已有 gen/event parquet 重建 efficiency maps（非覆盖式） |
+| [build_derived_efficiency.py](scripts/efficiency/build_derived_efficiency.py) | 构建 derived 产品: acceptance, conditional, per-object, stacked, pair-level maps + plots；`--plot-scope stacked-jpsi-only` 只画 stacked J/ψ |
+| [build_systematic_uncertainty.py](scripts/efficiency/build_systematic_uncertainty.py) | 计算 subprocess envelope systematics（ratio, envelope half-width, max-pull） |
+| [build_response_classification.py](scripts/efficiency/build_response_classification.py) | 构建 response matrix 分类用于效率修正诊断 |
+| [print_cutflow.py](scripts/efficiency/print_cutflow.py) | 打印格式化的 cutflow 表格（text / LaTeX / CSV） |
 
 ### Efficiency 修正与 Yield
 
 | 脚本 | 用途 |
 |------|------|
-| [apply_efficiency_corrections.py](apply_efficiency_corrections.py) | 给 ROOT tree 加 efficiency 修正权重分支 |
-| [compute_efficiency_corrected_yield.py](compute_efficiency_corrected_yield.py) | **主入口**: 计算 efficiency-corrected signal yield，支持 factorized 和 legacy-correlated 两种模式 |
+| [apply_efficiency_corrections.py](scripts/efficiency/apply_efficiency_corrections.py) | 给 ROOT tree 加 efficiency 修正权重分支 |
+| [compute_efficiency_corrected_yield.py](scripts/efficiency/compute_efficiency_corrected_yield.py) | **主入口**: 计算 efficiency-corrected signal yield，支持 factorized 和 legacy-correlated 两种模式 |
 
 ### 诊断与测试
 
 | 脚本 | 用途 |
 |------|------|
-| [check_candchoice_closure.py](check_candchoice_closure.py) | 候选选择 closure 检查 |
-| [classify_response_events.py](classify_response_events.py) | 按 response migration pattern 分类事件 |
-| [test_acceptance_factorization.py](test_acceptance_factorization.py) | 逐 bin closure 检验 acceptance 因子化假设 (A_direct vs A_factorized) |
-| [quantify_scand_factorization.py](quantify_scand_factorization.py) | 量化 S_cand 因子化程度 |
-| [test_closure_cli.py](test_closure_cli.py) | CLI closure tests |
-| [test_efficiency_corrections.py](test_efficiency_corrections.py) | 效率修正单元测试 |
-| [test_efficiency_schema.py](test_efficiency_schema.py) | 效率数据产品 schema 验证 |
-| [test_efficiency_systematics.py](test_efficiency_systematics.py) | 系统误差计算单元测试 |
-| [test_factorized_maps.py](test_factorized_maps.py) | Factorized map 构建测试 |
-| [test_scand_factorization.py](test_scand_factorization.py) | SCand 因子化测试 |
+| [check_candchoice_closure.py](scripts/studies/check_candchoice_closure.py) | 候选选择 closure 检查 |
+| [classify_response_events.py](scripts/efficiency/classify_response_events.py) | 按 response migration pattern 分类事件 |
+| [test_acceptance_factorization.py](tests/test_acceptance_factorization.py) | 逐 bin closure 检验 acceptance 因子化假设 (A_direct vs A_factorized) |
+| [quantify_scand_factorization.py](scripts/studies/quantify_scand_factorization.py) | 量化 S_cand 因子化程度 |
+| [test_closure_cli.py](tests/test_closure_cli.py) | CLI closure tests |
+| [test_efficiency_corrections.py](tests/test_efficiency_corrections.py) | 效率修正单元测试 |
+| [test_efficiency_schema.py](tests/test_efficiency_schema.py) | 效率数据产品 schema 验证 |
+| [test_efficiency_systematics.py](tests/test_efficiency_systematics.py) | 系统误差计算单元测试 |
+| [test_factorized_maps.py](tests/test_factorized_maps.py) | Factorized map 构建测试 |
+| [test_scand_factorization.py](tests/test_scand_factorization.py) | SCand 因子化测试 |
 
 ### 分析与研究
 
 | 脚本 | 用途 |
 |------|------|
-| [analyze_ntuple_JJP.py](analyze_ntuple_JJP.py) | JJP ntuple 通用分析 |
-| [analyze_ntuple_JJP_window.py](analyze_ntuple_JJP_window.py) | JJP mass window 研究 |
-| [analyze_ntuple_JYP.py](analyze_ntuple_JYP.py) | JYP ntuple 分析 |
-| [analyze_ntuple_JJY.py](analyze_ntuple_JJY.py) | JJY ntuple 分析 |
-| [compare_bbb_splot_sideband.py](compare_bbb_splot_sideband.py) | sPlot 与 sideband subtraction 比较 |
-| [study_splot_sideband_vertex_cuts.py](study_splot_sideband_vertex_cuts.py) | Vertex cut 对 sPlot sideband 的影响 |
-| [plot_dionia_vtx_ctau_shape_study.py](plot_dionia_vtx_ctau_shape_study.py) | Vertex/ctau 形状研究 |
-| [plot_vertex_cut_pileup_study.py](plot_vertex_cut_pileup_study.py) | Vertex cut vs pileup 研究 |
-| [plot_ntuple_results.py](plot_ntuple_results.py) | 通用 ntuple 结果画图 |
-| [apply_genmatch_to_merged.py](apply_genmatch_to_merged.py) | 对已合并 MC 文件回溯应用 GEN-match 过滤 |
+| [analyze_ntuple_JJP.py](scripts/studies/analyze_ntuple_JJP.py) | JJP ntuple 通用分析 |
+| [analyze_ntuple_JJP_window.py](scripts/studies/analyze_ntuple_JJP_window.py) | JJP mass window 研究 |
+| [analyze_ntuple_JYP.py](scripts/studies/analyze_ntuple_JYP.py) | JYP ntuple 分析 |
+| [analyze_ntuple_JJY.py](scripts/studies/analyze_ntuple_JJY.py) | JJY ntuple 分析 |
+| [compare_bbb_splot_sideband.py](scripts/studies/compare_bbb_splot_sideband.py) | sPlot 与 sideband subtraction 比较 |
+| [study_splot_sideband_vertex_cuts.py](scripts/studies/study_splot_sideband_vertex_cuts.py) | Vertex cut 对 sPlot sideband 的影响 |
+| [plot_dionia_vtx_ctau_shape_study.py](scripts/studies/plot_dionia_vtx_ctau_shape_study.py) | Vertex/ctau 形状研究 |
+| [plot_vertex_cut_pileup_study.py](scripts/studies/plot_vertex_cut_pileup_study.py) | Vertex cut vs pileup 研究 |
+| [plot_ntuple_results.py](scripts/studies/plot_ntuple_results.py) | 通用 ntuple 结果画图 |
+| [apply_genmatch_to_merged.py](scripts/kinematics/apply_genmatch_to_merged.py) | 对已合并 MC 文件回溯应用 GEN-match 过滤 |
 
 ### Efficiency workflow 模块 ([efficiency_workflow/](efficiency_workflow/))
 
@@ -181,15 +191,15 @@ source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 # 1. sPlot 拟合 data → 得到 signal_sw 分支
-python3 fit_splot.py --channel JJP --dataset data \
+python3 -m scripts.kinematics.fit_splot --channel JJP --dataset data \
   -i ../jjp_data_selected.root \
   -o plots_kinematics/temp/jjp_data_weighted.root \
   --plot-dir plots_kinematics/temp/fit -j 4
 
 # 2. 给 MC 文件加 signal_sw=1.0（全信号，weight=1）
-python3 add_mc_weights.py
+python3 -m scripts.kinematics.add_mc_weights
 
-# 3. 创建符号链接（plot_kinematics_jjp.py 需要 JJP_DPS1_merged.root 等名字）
+# 3. 创建符号链接（scripts/kinematics/plot_kinematics_jjp.py 需要 JJP_DPS1_merged.root 等名字）
 mkdir -p plots_kinematics/temp/mc_links && cd plots_kinematics/temp/mc_links
 MC=/home/storage29/users/chiwang/JpsiJpsiPhi/MC_samples/selected-merged-v3
 ln -sf $MC/jjp_mc_dps_1_selected.root JJP_DPS1_merged.root
@@ -200,7 +210,7 @@ ln -sf $MC/jjp_mc_sps_g_selected.root JJP_SPS_G_merged.root
 cd ../../..
 
 # 4a. Type A: 全 MC 叠加（30 个运动学变量，shape-normalized）
-python3 plot_kinematics_jjp.py --mode comparison \
+python3 -m scripts.kinematics.plot_kinematics_jjp --mode comparison \
   --weighted-data plots_kinematics/temp/jjp_data_weighted.root \
   --mc-dir plots_kinematics/temp/mc_links \
   -o plots_kinematics --skip-splot --normalize shape
@@ -209,7 +219,7 @@ python3 plot_kinematics_jjp.py --mode comparison \
 # 仅对高统计量样本：DPS_1, DPS_2_CS, SPS_CS
 for S in DPS_1 DPS_2_CS SPS_CS; do
   s_lower=$(echo $S | tr '[:upper:]' '[:lower:]')
-  python3 plot_data_mc_comparison.py --channel JJP --mc-sample "$S" \
+  python3 -m scripts.kinematics.plot_data_mc_comparison --channel JJP --mc-sample "$S" \
     --data-input plots_kinematics/temp/jjp_data_weighted.root \
     --mc-input plots_kinematics/temp/jjp_mc_${s_lower}_weighted.root \
     --data-weight-branch signal_sw --mc-weight-branch signal_sw \
@@ -217,7 +227,7 @@ for S in DPS_1 DPS_2_CS SPS_CS; do
 done
 ```
 
-### Level 1: Pre-Efficiency 运动学叠加 (`plot_kinematics_jjp.py`)
+### Level 1: Pre-Efficiency 运动学叠加 (`scripts/kinematics/plot_kinematics_jjp.py`)
 
 sWeight data 与全部 5 个 MC 样本的归一化形状比较：
 - **Data**: sWeight events（黑色 errorbar 点）
@@ -230,7 +240,7 @@ sWeight data 与全部 5 个 MC 样本的归一化形状比较：
   用 `--mc-dir` 指向包含符号链接的目录，或直接修改 dict。
 - **MC 权重**: `load_branch_mc()` 内部使用 weight=1 — 不需要 weight 分支。
 
-### Level 2: 单样本 Data/MC + Ratio Panel (`plot_data_mc_comparison.py`)
+### Level 2: 单样本 Data/MC + Ratio Panel (`scripts/kinematics/plot_data_mc_comparison.py`)
 
 sWeight data 与单个 MC 样本的详细比较，带定量指标：
 - **布局**: 双面板（上: 分布叠加，下: Data/MC ratio）
@@ -238,11 +248,11 @@ sWeight data 与单个 MC 样本的详细比较，带定量指标：
 - **Ratio panel**: Data/MC 带 error bars; 参考线 = 1.0; y-range [0.4, 1.6]
 - **特殊处理**: ctau 分布用 log-scale y-axis
 - **MC weight 分支**: 此脚本要求 MC tree 中有 weight 分支。
-  用 `add_mc_weights.py`（RDataFrame Snapshot）加 `signal_sw=1.0`。
+  用 `scripts/kinematics/add_mc_weights.py`（RDataFrame Snapshot）加 `signal_sw=1.0`。
 - **输出**: `plots_kinematics/comparison_ratio/{sample}/`（每样本 ~105 PDF + 105 PNG）
 - **典型目标**: DPS_1, DPS_2_CS, SPS_CS（DPS_2_G 和 SPS_G 统计量太低不建议）
 
-### Level 3: Efficiency Map 比率/Pull Plots (`efficiency_workflow/plotting.py` + `build_systematic_uncertainty.py`)
+### Level 3: Efficiency Map 比率/Pull Plots (`efficiency_workflow/plotting.py` + `scripts/efficiency/build_systematic_uncertainty.py`)
 
 MC 样本之间的效率 map 比较（纯 MC-MC，不含 data）：
 - **Ratio plots**: `ε(sample) / ε(nominal)` 逐 bin → 揭示子过程依赖性
@@ -255,37 +265,37 @@ MC 样本之间的效率 map 比较（纯 MC-MC，不含 data）：
 JJP data 全流程：
 
 ```bash
-./run_jjp_analysis.sh
+./scripts/launchers/run_jjp_analysis.sh
 ```
 
 JYP data 全流程：
 
 ```bash
-./run_jyp_analysis.sh
+./scripts/launchers/run_jyp_analysis.sh
 ```
 
 只跑 merge：
 
 ```bash
-./run_assoc_merge.sh --channel JJP --dataset data
-./run_assoc_merge.sh --channel JYP --dataset mc --sample DPS_3
-./run_assoc_merge.sh --channel JJY --dataset mc --sample DPS_1 -j 1
-./run_assoc_merge.sh --channel JJY --dataset mc --sample DPS_2 -j 1
-./run_assoc_merge.sh --channel JJY --dataset data -j 1
+./scripts/launchers/run_assoc_merge.sh --channel JJP --dataset data
+./scripts/launchers/run_assoc_merge.sh --channel JYP --dataset mc --sample DPS_3
+./scripts/launchers/run_assoc_merge.sh --channel JJY --dataset mc --sample DPS_1 -j 1
+./scripts/launchers/run_assoc_merge.sh --channel JJY --dataset mc --sample DPS_2 -j 1
+./scripts/launchers/run_assoc_merge.sh --channel JJY --dataset data -j 1
 ```
 
 只跑拟合：
 
 ```bash
-./run_assoc_fit.sh --channel JJP --dataset data
-./run_assoc_fit.sh --channel JJY --dataset mc --sample DPS_1 -j 1
+./scripts/launchers/run_assoc_fit.sh --channel JJP --dataset data
+./scripts/launchers/run_assoc_fit.sh --channel JJY --dataset mc --sample DPS_1 -j 1
 ```
 
 只跑加权画图：
 
 ```bash
-./run_assoc_plots.sh --channel JYP --dataset data
-./run_assoc_plots.sh --channel JJY --dataset mc --sample DPS_1
+./scripts/launchers/run_assoc_plots.sh --channel JYP --dataset data
+./scripts/launchers/run_assoc_plots.sh --channel JJY --dataset mc --sample DPS_1
 ```
 
 ## HTCondor
@@ -302,6 +312,7 @@ HTCondor 用于第 1 步 merge 和第 4 步 efficiency。
 提交辅助脚本：
 
 ```bash
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 cd condor
 ./submit.sh jyp_mc --mode DPS_3
 ./submit.sh jjy_mc --mode all --jobs 1
@@ -341,11 +352,11 @@ Each Pri_* step is conditional on `four_muon_vtx` (parallel, not sequential amon
 
 ### Pipeline stages
 
-1. **`run_efficiency.py`** — per-file efficiency shard: finds gen J/ψ+J/ψ+φ systems, matches reco candidates, computes cumulative step flags. Supports `--efficiency-backend vectorized|python-loop`, `--max-files N` for testing.
-2. **`merge_efficiency_shards.py`** — merges shard outputs into per-sample files.
-3. **`build_derived_efficiency.py`** — produces derived maps and plots from merged output. Use `--plot-scope stacked-jpsi-only` when only the stacked J/ψ `(pT, |y|)` plots are needed.
-4. **`build_systematic_uncertainty.py`** — computes subprocess envelope systematics (optional, for yield correction).
-5. **`compute_efficiency_corrected_yield.py`** — applies efficiency weights to data and computes corrected signal yield.
+1. **`scripts/efficiency/run_efficiency.py`** — per-file efficiency shard: finds gen J/ψ+J/ψ+φ systems, matches reco candidates, computes cumulative step flags. Supports `--efficiency-backend vectorized|python-loop`, `--max-files N` for testing.
+2. **`scripts/efficiency/merge_efficiency_shards.py`** — merges shard outputs into per-sample files.
+3. **`scripts/efficiency/build_derived_efficiency.py`** — produces derived maps and plots from merged output. Use `--plot-scope stacked-jpsi-only` when only the stacked J/ψ `(pT, |y|)` plots are needed.
+4. **`scripts/efficiency/build_systematic_uncertainty.py`** — computes subprocess envelope systematics (optional, for yield correction).
+5. **`scripts/efficiency/compute_efficiency_corrected_yield.py`** — applies efficiency weights to data and computes corrected signal yield.
 
 ### Quick test
 
@@ -354,7 +365,7 @@ source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 # One-file efficiency test
 SAMPLE=JJP_DPS2_CS
-python3 run_efficiency.py --analysis-mode JpsiJpsiPhi \
+python3 -m scripts.efficiency.run_efficiency --analysis-mode JpsiJpsiPhi \
   --input-file-manifest configs/efficiency/manifests/${SAMPLE}.manifest.json \
   --samples ${SAMPLE} \
   --output-dir /tmp/chiw/${SAMPLE}_eff_test \
@@ -364,7 +375,7 @@ python3 run_efficiency.py --analysis-mode JpsiJpsiPhi \
   --config-policy strict --skip-plots
 
 # Build derived products
-python3 build_derived_efficiency.py --input-dir /tmp/chiw/${SAMPLE}_eff_test
+python3 -m scripts.efficiency.build_derived_efficiency --input-dir /tmp/chiw/${SAMPLE}_eff_test
 ```
 
 ### Audit efficiency event membership
@@ -393,7 +404,7 @@ cumulative, conditional, pair-level, and systematics plots.
 
 ```bash
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 build_derived_efficiency.py \
+  python3 -m scripts.efficiency.build_derived_efficiency \
     --input-dir ../merged_efficiency_output_20260601_01 \
     --output-dir stacked_jpsi_pt_absy_only_YYYYMMDD \
     --plot-scope stacked-jpsi-only --min-plot-total 1'
@@ -447,7 +458,7 @@ directory. The loop below covers the complete checked-in JJP sample set:
 ```bash
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 for SAMPLE in JJP_DPS1 JJP_DPS2_CS JJP_DPS2_G JJP_SPS_CS JJP_SPS_G JJP_TPS; do
-  python3 run_efficiency.py \
+  python3 -m scripts.efficiency.run_efficiency \
     --analysis-mode JpsiJpsiPhi \
     --input-file-manifest configs/efficiency/manifests/${SAMPLE}.manifest.json \
     --samples ${SAMPLE} \
@@ -461,19 +472,19 @@ done
 
 ### Rebuild merged maps
 
-Use `rebuild_efficiency_maps.py` when the merged `gen_systems.parquet` and
+Use `scripts/efficiency/rebuild_efficiency_maps.py` when the merged `gen_systems.parquet` and
 `event_step_flags.parquet` files are already available, but the binned map
 schema or step definitions changed. The script is non-overwriting by default:
 `--output-dir` must be a fresh tree, and the source parquet files are copied
 next to the rebuilt maps for traceability.
 
 ```bash
-python3 rebuild_efficiency_maps.py \
+python3 -m scripts.efficiency.rebuild_efficiency_maps \
   --input-dir /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency_HLTv2/merged \
   --output-dir /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency_HLTv2/merged_yieldcorr_20260601 \
   --samples JJP_DPS1 JJP_DPS2_CS JJP_DPS2_G JJP_SPS_CS JJP_SPS_G JJP_TPS
 
-python3 build_derived_efficiency.py \
+python3 -m scripts.efficiency.build_derived_efficiency \
   --input-dir /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency_HLTv2/merged_yieldcorr_20260601
 
 python3 -m efficiency_workflow.build_factorized_maps \
@@ -516,7 +527,7 @@ first, then coarse bins, then inclusive bins. The defaults are
 `--n-min-fine 30` and `--n-min-coarse 50`.
 
 ```bash
-python3 compute_efficiency_corrected_yield.py \
+python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
   --data-input /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/merged/jjp_data_selected.root \
   --efficiency-dir /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency_HLTv2/merged_yieldcorr_20260601 \
   --output /tmp/chiw/jjp_efficiency_corrected_yield.json \
@@ -524,7 +535,7 @@ python3 compute_efficiency_corrected_yield.py \
   --plot-dir /tmp/chiw/jjp_efficiency_corrected_yield_plots \
   -j 4
 
-python3 fit_splot.py \
+python3 -m scripts.kinematics.fit_splot \
   --channel JJP \
   --dataset data \
   -i /tmp/chiw/jjp_data_effcorr_selected.root \
@@ -533,7 +544,7 @@ python3 fit_splot.py \
   --plot-dir /tmp/chiw/jjp_effcorr_splot_fit_plots \
   -j 4
 
-python3 plot_weighted_distributions.py \
+python3 -m scripts.kinematics.plot_weighted_distributions \
   --channel JJP \
   --dataset data \
   -i /tmp/chiw/jjp_data_effcorr_splot.root \
@@ -546,14 +557,14 @@ weighted-tree building, and per-sample weighted fits. The JSON contains the raw
 yield, per-sample corrected yields, fallback counts, MC-stat uncertainty,
 subprocess envelope, and total uncertainty. The optional `--corrected-root`
 output preserves the full selected-tree schema and appends `effcorr_*` branches
-for the sPlot dynamics chain. `fit_splot.py --effcorr-weight-branch` leaves the
+for the sPlot dynamics chain. `python3 -m scripts.kinematics.fit_splot --effcorr-weight-branch` leaves the
 mass fit unweighted and writes `signal_effcorr_sw = signal_sw * effcorr_weight`
 for plotting.
 
 For comparison with the previous single-map correction, run:
 
 ```bash
-python3 compute_efficiency_corrected_yield.py \
+python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
   --correction-mode legacy-correlated \
   --data-input /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/merged/jjp_data_selected.root \
   --efficiency-dir /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency_HLTv2/merged_yieldcorr_20260601 \
@@ -592,11 +603,9 @@ from different candidates are not mixed.
 
 HTCondor sharded efficiency jobs:
 ```bash
-# Prepare shard lists
-python3 prepare_efficiency_shards.py --samples JJP_DPS2_CS --shards-per-sample 200
-
-# Submit
-cd condor && ./submit.sh jjp_efficiency
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+# submit.sh prepares the shard lists and runtime archive before submission.
+(cd condor && ./submit.sh jjp_efficiency --sample JJP_DPS2_CS --files-per-job 10)
 ```
 
 ### Output products
@@ -682,7 +691,7 @@ PY
   - 用于 merge + cut + Snapshot
   - 用于 weighted histogram 批量绘制
 - 多线程
-  - `merge_apply_cuts.py` 和 `plot_weighted_distributions.py` 支持 `-j/--jobs`
+  - `scripts/kinematics/merge_apply_cuts.py` 和 `scripts/kinematics/plot_weighted_distributions.py` 支持 `-j/--jobs`
 - `RooFit + RooStats::SPlot`
   - J/psi: CrystalBall + Gaussian，背景 Exponential
   - Phi: Voigtian，背景二次 Chebychev
@@ -700,16 +709,16 @@ PY
 Merge / fit / plot 链路：
 
 ```bash
-python3 merge_apply_cuts.py --channel JYP --dataset data \
+python3 -m scripts.kinematics.merge_apply_cuts --channel JYP --dataset data \
   -i /eos/user/c/chiw/JpsiUpsPhi/merged_rootNtuple/ParkingDoubleMuonLowMass0_Run2022Cv1.root \
   -n 10000 -j 1 -o /tmp/chiw/jyp_data_test_selected.root
 
-python3 fit_splot.py --channel JYP --dataset data \
+python3 -m scripts.kinematics.fit_splot --channel JYP --dataset data \
   -i /tmp/chiw/jyp_data_test_selected.root \
   -o /tmp/chiw/jyp_data_test_weighted.root \
   --plot-dir /tmp/chiw/jyp_fit_plots -j 1
 
-python3 plot_weighted_distributions.py --channel JYP --dataset data \
+python3 -m scripts.kinematics.plot_weighted_distributions --channel JYP --dataset data \
   -i /tmp/chiw/jyp_data_test_weighted.root \
   -o /tmp/chiw/jyp_weighted_plots -j 1
 ```
@@ -720,11 +729,11 @@ Efficiency 链路：
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 # Run single-file efficiency test
-python3 run_efficiency.py --analysis-mode JpsiJpsiPhi \
+python3 -m scripts.efficiency.run_efficiency --analysis-mode JpsiJpsiPhi \
   --output-dir test_output --max-files 1 --samples JJP_DPS2_CS
 
 # Build derived products + plots
-python3 build_derived_efficiency.py --input-dir test_output
+python3 -m scripts.efficiency.build_derived_efficiency --input-dir test_output
 ```
 
 MC-Data 一致性检查：
@@ -733,13 +742,13 @@ MC-Data 一致性检查：
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 # Step 1: sPlot on data → weighted file
-python3 fit_splot.py --channel JJP --dataset data \
+python3 -m scripts.kinematics.fit_splot --channel JJP --dataset data \
   -i ../jjp_data_selected.root \
   -o plots_kinematics/temp/jjp_data_weighted.root \
   --plot-dir plots_kinematics/temp/fit -j 4
 
 # Step 2: Add signal_sw=1.0 to MC files
-python3 add_mc_weights.py
+python3 -m scripts.kinematics.add_mc_weights
 
 # Step 3: Symlinks for MC file naming
 mkdir -p plots_kinematics/temp/mc_links && cd plots_kinematics/temp/mc_links
@@ -751,7 +760,7 @@ done
 cd ../../..
 
 # Step 4a: Multi-MC overlay (all 5 MC samples vs data, ~30 plots)
-python3 plot_kinematics_jjp.py --mode comparison \
+python3 -m scripts.kinematics.plot_kinematics_jjp --mode comparison \
   --weighted-data plots_kinematics/temp/jjp_data_weighted.root \
   --mc-dir plots_kinematics/temp/mc_links \
   -o plots_kinematics --skip-splot
@@ -759,7 +768,7 @@ python3 plot_kinematics_jjp.py --mode comparison \
 # Step 4b: Ratio panel with χ²/ndf for each high-stat sample (~105 plots each)
 for S in DPS_1 DPS_2_CS SPS_CS; do
   s_lower=$(echo $S | tr '[:upper:]' '[:lower:]')
-  python3 plot_data_mc_comparison.py --channel JJP --mc-sample "$S" \
+  python3 -m scripts.kinematics.plot_data_mc_comparison --channel JJP --mc-sample "$S" \
     --data-input plots_kinematics/temp/jjp_data_weighted.root \
     --mc-input plots_kinematics/temp/jjp_mc_${s_lower}_weighted.root \
     --data-weight-branch signal_sw --mc-weight-branch signal_sw \
@@ -767,7 +776,7 @@ for S in DPS_1 DPS_2_CS SPS_CS; do
 done
 
 # Cutflow table
-python3 print_cutflow.py -i ../merged_efficiency_output_20260601_01 -f table
+python3 -m scripts.efficiency.print_cutflow -i ../merged_efficiency_output_20260601_01 -f table
 ```
 
 ## JJP mass–lifetime analysis

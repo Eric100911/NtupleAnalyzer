@@ -169,7 +169,7 @@ def _shard_args(*, sample: str, shard_index: str, manifest_basename: str,
                 copy_timeout: int, worker_timeout: int,
                 worker_config: str) -> str:
     return _condor_arguments([
-        "run_jjp_efficiency_shard.sh", "--sample", sample,
+        "scripts/launchers/run_jjp_efficiency_shard.sh", "--sample", sample,
         "--shard-index", shard_index, "--shard-manifest", manifest_basename,
         "--output-dir", output_dir, "--remote-access-mode", remote_access_mode,
         "--efficiency-backend", efficiency_backend,
@@ -299,7 +299,7 @@ def build_dag(sample: str, queue_file: Path, output_dir: Path,
     post_sub.write_text(POST_SUB_TEMPLATE.format(
         sample=sample,
         arguments=_condor_arguments([
-            "run_jjp_efficiency_merge_only.sh", sample, str(shards_dir), str(merge_container_dir), str(sample_output_dir),
+            "scripts/launchers/run_jjp_efficiency_merge_only.sh", sample, str(shards_dir), str(merge_container_dir), str(sample_output_dir),
         ]), runtime_tarball=runtime_path, runtime_tarball_basename=runtime_path.name,
         proxy_path=proxy,
     ), encoding="utf-8")

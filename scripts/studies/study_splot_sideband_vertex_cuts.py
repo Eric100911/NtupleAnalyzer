@@ -28,8 +28,8 @@ import numpy as np
 import ROOT
 import uproot
 
-import compare_bbb_splot_sideband as bbb_compare
-from ntuple_pipeline_common import (
+from scripts.studies import compare_bbb_splot_sideband as bbb_compare
+from ntuple_analyzer.pipeline_common import (
     build_root_string_vector,
     declare_rdf_helpers,
     default_plot_dir,

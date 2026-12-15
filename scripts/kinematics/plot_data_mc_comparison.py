@@ -27,14 +27,14 @@ import numpy as np
 import ROOT
 import uproot
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     OUTPUT_BASE,
     default_weighted_output,
     ensure_dir,
     normalize_channel,
     normalize_sample,
 )
-from plot_weighted_distributions import (
+from scripts.kinematics.plot_weighted_distributions import (
     INPUT_TREE,
     apply_cms_style,
     bin_edges_for_branch,

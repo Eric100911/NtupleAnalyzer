@@ -5,7 +5,7 @@ sample, formal manifest ID/path, repo SHA, efficiency YAML hash/path, LCG view,
 and a fresh temporary output path.
 
 For each assigned sample, source LCG 109a in the same shell and run the runbook's
-one-file `run_efficiency.py` command with `--tree-path auto`, strict config
+one-file `python3 -m scripts.efficiency.run_efficiency` command with `--tree-path auto`, strict config
 policy, the versioned YAML, vectorized backend, and `--skip-plots`. Optionally
 run the bounded event audit if requested.
 

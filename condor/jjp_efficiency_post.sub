@@ -12,7 +12,7 @@ SAMPLE = JJP_DPS2_CS
 SHARDS_DIR = /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency/shards
 MERGED_DIR = /eos/user/c/chiw/JpsiJpsiUps/NtupleAnalyzer_assocPV/efficiency
 
-arguments = "run_jjp_efficiency_post.sh $(SAMPLE) $(SHARDS_DIR) $(MERGED_DIR)"
+arguments = "scripts/launchers/run_jjp_efficiency_post.sh $(SAMPLE) $(SHARDS_DIR) $(MERGED_DIR)"
 
 log_dir = logs/jjp_efficiency
 output = $(log_dir)/post_$(SAMPLE)_$(Cluster).out

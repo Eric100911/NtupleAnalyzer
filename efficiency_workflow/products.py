@@ -403,7 +403,7 @@ def build_derived_sample_products(
         or not object_rows["selection_semantics"].eq(OBJECT_SELECTION_SEMANTICS).all()
     ):
         raise ValueError(
-            f"Legacy raw object counts in {counts_path}; run rebuild_efficiency_maps.py "
+            f"Legacy raw object counts in {counts_path}; run python3 -m scripts.efficiency.rebuild_efficiency_maps "
             "into a fresh directory before building cumulative derived products."
         )
     active_binning = binning

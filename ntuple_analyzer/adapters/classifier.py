@@ -78,11 +78,11 @@ def stage_spec(stage, config, run_dir):
              'reweight':['event_weights.parquet','phi_maps.json'],'train':['phi_reweighted/six_class_xgboost.json','phi_reweighted/frozen_study.json'],
              'score':['study/manifest.json'],'templates':['response_templates.npz','template_statistics.json'],
              'fit':['fit_result.json','events.npz'],'observable-fit':['observable_status.json'],'plot':['replot_manifest.json']}[stage]
-    shared=['scripts/templates/train_full_correlation_xgboost.py','scripts/templates/train_multiclass_xgboost.py','scripts/templates/fit_correlation_components.py','scripts/templates/phi_kinematic_reweight.py','ntuple_pipeline_common.py']
+    shared=['scripts/templates/train_full_correlation_xgboost.py','scripts/templates/train_multiclass_xgboost.py','scripts/templates/fit_correlation_components.py','scripts/templates/phi_kinematic_reweight.py','ntuple_analyzer/pipeline_common.py']
     numerical=['scripts/templates/mass_classifier_inputs.py','scripts/templates/bootstrap_classifier_closure.py']
     mass=['scripts/templates/response_mass_fit.py','scripts/kinematics/fit_splot.py','scripts/templates/run_mass_classifier_workflow.py',
           'ntuple_analyzer/mass_lifetime/pdfs.py']
-    codes={'select':['ntuple_pipeline_common.py','scripts/kinematics/merge_apply_cuts.py',
+    codes={'select':['ntuple_analyzer/pipeline_common.py','scripts/kinematics/merge_apply_cuts.py',
                      'ntuple_analyzer/physics/jjp.py','ntuple_analyzer/datasets/selected.py'],
            'features':shared+['scripts/kinematics/merge_apply_cuts.py'], 'reweight':shared,
            'train':shared,'score':shared+numerical,'templates':shared+numerical,
@@ -264,7 +264,7 @@ def _select(config, out):
         import ROOT
         import uproot
         from uproot.source.futures import TrivialExecutor
-        from ntuple_pipeline_common import build_root_string_vector, declare_rdf_helpers
+        from ntuple_analyzer.pipeline_common import build_root_string_vector, declare_rdf_helpers
         from scripts.kinematics.merge_apply_cuts import build_best_index_expr
 
         raw = inputs.get('raw_data')

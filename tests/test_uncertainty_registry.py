@@ -53,12 +53,7 @@ def test_registry_requires_runner_for_real_run():
         registry.run(source, output_dir=Path("out"), nominal_dir=Path("nominal"), dry_run=False)
 
 
-def test_old_fit_splot_path_imports_forwarded_symbol():
-    import importlib
-    import sys
+def test_fit_splot_entry_point():
+    from scripts.kinematics.fit_splot import run_jjp_fit
 
-    sys.modules.pop("fit_splot", None)
-    with pytest.warns(DeprecationWarning, match="fit_splot.py moved"):
-        module = importlib.import_module("fit_splot")
-
-    assert callable(module.run_jjp_fit)
+    assert callable(run_jjp_fit)

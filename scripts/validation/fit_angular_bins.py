@@ -37,7 +37,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 import sys
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-from fit_splot import build_jjp_model, initialize_yields_for_dataset, make_dataset  # noqa: E402
+from scripts.kinematics.fit_splot import build_jjp_model, initialize_yields_for_dataset, make_dataset  # noqa: E402
 
 ANGLE_VARIABLES = OrderedDict([
     ("cos_theta_jpsi1", {"edges": np.linspace(-1.0, 1.0, 17), "label": r"$\cos\theta^{*}_{J/\psi_1}$"}),

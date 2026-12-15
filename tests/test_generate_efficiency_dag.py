@@ -64,8 +64,8 @@ def test_generated_dag_transfers_manifest_and_is_merge_only(tmp_path: Path) -> N
     assert f"transfer_input_files = {inputs['tarball'].resolve()},{manifest.resolve()}" in shard_sub
     assert "--shard-manifest shard_0000.json" in shard_sub
     assert str(manifest.resolve()) not in shard_sub.split("arguments =", 1)[1].splitlines()[0]
-    assert "run_jjp_efficiency_merge_only.sh" in post_sub
-    assert "run_jjp_efficiency_post.sh" not in post_sub
+    assert "scripts/launchers/run_jjp_efficiency_merge_only.sh" in post_sub
+    assert "scripts/launchers/run_jjp_efficiency_post.sh" not in post_sub
     assert str(tmp_path / "campaign-output" / "_merge_JJP_DPS1") in post_sub
     assert str(tmp_path / "campaign-output" / "JJP_DPS1") in post_sub
     assert str(tmp_path / "campaign-output" / "JJP_DPS1" / "JJP_DPS1") not in post_sub

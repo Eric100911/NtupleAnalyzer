@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import ROOT
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     TREE_NAME,
     MUON_ID_BRANCHES,
     build_root_string_vector,

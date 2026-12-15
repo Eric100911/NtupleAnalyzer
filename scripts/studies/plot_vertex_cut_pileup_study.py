@@ -30,8 +30,8 @@ import numpy as np
 import ROOT
 import uproot
 
-import fit_splot as fit_core
-from ntuple_pipeline_common import (
+from scripts.kinematics import fit_splot as fit_core
+from ntuple_analyzer.pipeline_common import (
     OUTPUT_BASE,
     build_root_string_vector,
     declare_rdf_helpers,

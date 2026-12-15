@@ -93,7 +93,7 @@ batch:
 
 ```bash
 SAMPLE=JJP_DPS1
-python3 run_efficiency.py \
+python3 -m scripts.efficiency.run_efficiency \
   --analysis-mode JpsiJpsiPhi \
   --input-file-manifest configs/efficiency/manifests/${SAMPLE}.manifest.json \
   --samples ${SAMPLE} \
@@ -139,7 +139,7 @@ determined by the selected sample's manifest:
 
 ```bash
 SAMPLE=JJP_DPS1
-python3 scripts/efficiency/prepare_efficiency_shards.py \
+python3 -m scripts.efficiency.prepare_efficiency_shards \
   --samples ${SAMPLE} \
   --input-file-manifest configs/efficiency/manifests/${SAMPLE}.manifest.json \
   --files-per-job 10 \
@@ -170,7 +170,7 @@ shard cleanup until the merged coverage and configuration checks have passed.
 
 ## 4. Merge
 
-The DAG post node runs `run_jjp_efficiency_merge_only.sh`, which performs the fail-closed merge and coverage audit in a private per-sample container, then hands off only the verified bundle as `<campaign-root>/<sample>`. Build derived products, correction maps, closure, and plots downstream after the verified CERN handoff.
+The DAG post node runs `scripts/launchers/run_jjp_efficiency_merge_only.sh`, which performs the fail-closed merge and coverage audit in a private per-sample container, then hands off only the verified bundle as `<campaign-root>/<sample>`. Build derived products, correction maps, closure, and plots downstream after the verified CERN handoff.
 
 The merge is fail-closed for duplicate or missing declared files, incomplete
 entry scans, incompatible production configurations, different efficiency
@@ -240,7 +240,7 @@ the Pipeline 1 selected ROOT tree with `sel_*` kinematics and sWeights. Apply
 the selected sample's maps to that data input with the preferred `factorized`
 mode; use `hybrid` as the specified alternative. Do not pass raw efficiency
 ROOT files to
-`compute_efficiency_corrected_yield.py`.
+`scripts/efficiency/compute_efficiency_corrected_yield.py`.
 
 ## 7. Cross-subprocess validation
 
@@ -274,7 +274,7 @@ Use each sample's formal manifest and a fresh output directory. For example:
 
 ```bash
 SAMPLE=JJP_DPS1
-python3 run_efficiency.py \
+python3 -m scripts.efficiency.run_efficiency \
   --analysis-mode JpsiJpsiPhi \
   --input-file-manifest configs/efficiency/manifests/${SAMPLE}.manifest.json \
   --samples ${SAMPLE} \

@@ -28,7 +28,7 @@ _SAFE_SAMPLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_]*$")
 _MAX_SUBMISSION_RETRIES = 5
 _TPS_CONFIG = "configs/efficiency/tps_nominal.yaml"
 _RUNTIME_MEMBERS = frozenset({
-    "run_efficiency.py",
+    "scripts/efficiency/run_efficiency.py",
     "scripts/efficiency/merge_efficiency_shards.py",
     "efficiency_workflow/formal_merge.py",
     _TPS_CONFIG,

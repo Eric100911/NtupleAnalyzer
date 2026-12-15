@@ -62,7 +62,7 @@ POST_SUB_TEMPLATE = """\
 universe = vanilla
 executable = ./run_wrapper.sh
 
-arguments = "run_assoc_merge_post.sh {merge_plan}"
+arguments = "scripts/launchers/run_assoc_merge_post.sh {merge_plan}"
 
 log_dir = logs/assoc_merge
 output = $(log_dir)/post_{tag}_$(Cluster).out
@@ -114,7 +114,7 @@ def _shard_args(
 ) -> str:
     sample_arg = f"--sample {sample} " if sample else ""
     return (
-        f"run_assoc_merge_shard.sh "
+        f"scripts/launchers/run_assoc_merge_shard.sh "
         f"--channel {channel} "
         f"--dataset {dataset} "
         f"{sample_arg}"

@@ -50,7 +50,7 @@ def fixture_inputs(tmp_path: Path, ihep_root: Path, *, shards: int = 2) -> dict[
                                   "master_manifest_id": master_manifest_id, "files": all_files}), encoding="utf-8")
     tarball = tmp_path / "runtime.tar.gz"
     with tarfile.open(tarball, "w:gz") as archive:
-        for relative in ("run_efficiency.py", "scripts/efficiency/merge_efficiency_shards.py",
+        for relative in ("scripts/efficiency/run_efficiency.py", "scripts/efficiency/merge_efficiency_shards.py",
                          "efficiency_workflow/formal_merge.py", "configs/efficiency/tps_nominal.yaml"):
             archive.add(Path(relative), arcname=relative)
     proxy = ihep_root / "x509up_cms_test"
@@ -245,7 +245,8 @@ def test_shard_worker_promotes_one_ready_attempt_with_private_cache(tmp_path: Pa
     runtime = tmp_path / "runtime"
     (runtime / "configs" / "efficiency").mkdir(parents=True)
     (runtime / "configs" / "efficiency" / "mock.yaml").write_text("mock: true\n", encoding="utf-8")
-    (runtime / "run_efficiency.py").write_text(
+    (runtime / "scripts/efficiency").mkdir(parents=True)
+    (runtime / "scripts/efficiency/run_efficiency.py").write_text(
         "import json, os, sys, time\n"
         "from pathlib import Path\n"
         "def arg(name): return sys.argv[sys.argv.index(name) + 1]\n"
@@ -259,7 +260,7 @@ def test_shard_worker_promotes_one_ready_attempt_with_private_cache(tmp_path: Pa
     )
     tarball = tmp_path / "runtime.tar.gz"
     with tarfile.open(tarball, "w:gz") as archive:
-        archive.add(runtime / "run_efficiency.py", arcname="run_efficiency.py")
+        archive.add(runtime / "scripts/efficiency/run_efficiency.py", arcname="scripts/efficiency/run_efficiency.py")
         archive.add(runtime / "configs", arcname="configs")
 
     manifest = tmp_path / "manifest.json"

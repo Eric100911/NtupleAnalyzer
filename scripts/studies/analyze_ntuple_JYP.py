@@ -16,9 +16,9 @@ J/psi + Upsilon + Phi (JYP) Ntuple角度关联分析
 3. 填充直方图并保存
 
 使用方法:
-    python analyze_ntuple_JYP.py -o output_jyp.root
-    python analyze_ntuple_JYP.py -n 10000  # 处理前10000个事件
-    python analyze_ntuple_JYP.py --jpsi-muon-id soft --ups-muon-id tight
+    python3 -m scripts.studies.analyze_ntuple_JYP -o output_jyp.root
+    python3 -m scripts.studies.analyze_ntuple_JYP -n 10000  # 处理前10000个事件
+    python3 -m scripts.studies.analyze_ntuple_JYP --jpsi-muon-id soft --ups-muon-id tight
 """
 
 import ROOT

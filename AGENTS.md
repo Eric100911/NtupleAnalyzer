@@ -19,6 +19,11 @@ bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup
 
 A convenience symlink may exist at `~/.myscripts/lcg_109a_setup.sh`.
 
+Run from the repository root with Make or `python3 -m ntuple_analyzer`.
+Use `python3 -m scripts.<group>.<tool>` for independent tools,
+`python3 -m uncertainty_workflow` for uncertainties and `scripts/launchers/`
+for shell jobs. Keep new entry points in their packages.
+
 ## Project Shape
 
 This repository analyzes assocPV ntuples for three public channel names:
@@ -37,15 +42,15 @@ Ntuples are produced by the **TPS-Onia2MuMu v1.5** EDAnalyzer
 There are two main analysis pipelines:
 
 1. Pre-efficiency kinematics:
-   TPS-Onia2MuMu (EDAnalyzer) → post-process → `fit_splot.py` →
-   `plot_weighted_distributions.py` → `plot_kinematics_jjp.py`.
+   TPS-Onia2MuMu (EDAnalyzer) → post-process → `scripts/kinematics/fit_splot.py` →
+   `scripts/kinematics/plot_weighted_distributions.py` → `scripts/kinematics/plot_kinematics_jjp.py`.
 2. JJP efficiency and yield correction:
-   `run_efficiency.py` / `cli_efficiency.py` → `merge_efficiency_shards.py` →
-   `build_derived_efficiency.py` → `efficiency_workflow.build_factorized_maps`
-   → `compute_efficiency_corrected_yield.py`.
+   `scripts/efficiency/run_efficiency.py` / `cli_efficiency.py` → `scripts/efficiency/merge_efficiency_shards.py` →
+   `scripts/efficiency/build_derived_efficiency.py` → `efficiency_workflow.build_factorized_maps`
+   → `scripts/efficiency/compute_efficiency_corrected_yield.py`.
 
 The shared configuration and selected-column helpers live in
-`ntuple_pipeline_common.py`. The efficiency core lives in
+`ntuple_analyzer/pipeline_common.py`. The efficiency core lives in
 `efficiency_workflow/`.
 
 ## Data And Naming Conventions
@@ -104,8 +109,8 @@ Ordering conventions:
 
 Weight branches:
 
-- `signal_sw`: signal sWeight from `fit_splot.py`.
-- `jpsi_jpsi_phi_sw` and other `*_sw`: component sWeights from `fit_splot.py`.
+- `signal_sw`: signal sWeight from `scripts/kinematics/fit_splot.py`.
+- `jpsi_jpsi_phi_sw` and other `*_sw`: component sWeights from `scripts/kinematics/fit_splot.py`.
 - `effcorr_w` / `effcorr_w_err`: efficiency correction weight and uncertainty.
 - `signal_effcorr_sw`: `signal_sw * effcorr_weight` for corrected sPlot plots.
 
@@ -146,9 +151,9 @@ them like high-stat reference samples in ratio-panel comparisons.
 
 ## Efficiency Workflow
 
-The efficiency pipeline (`run_efficiency.py` → `efficiency_workflow/efficiency.py`)
+The efficiency pipeline (`scripts/efficiency/run_efficiency.py` → `efficiency_workflow/efficiency.py`)
 reads **raw TPS-Onia2MuMu ntuples directly** (`tree_path = "mkcands/X_data"`).
-There is **no merge step** — the merge (`merge_apply_cuts.py`) is only used by
+There is **no merge step** — the merge (`scripts/kinematics/merge_apply_cuts.py`) is only used by
 Pipeline 1 (kinematics/sPlot), not Pipeline 2 (efficiency).
 
 **Current** ntuples use `TDirectoryFile("mkcands")` wrapping the `X_data` tree.
@@ -218,9 +223,9 @@ Quick efficiency smoke test:
 
 ```bash
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 run_efficiency.py --analysis-mode JpsiJpsiPhi \
+  python3 -m scripts.efficiency.run_efficiency --analysis-mode JpsiJpsiPhi \
     --output-dir /tmp/chiw/eff_test --max-files 1 --samples JJP_DPS2_CS --skip-plots && \
-  python3 build_derived_efficiency.py --input-dir /tmp/chiw/eff_test'
+  python3 -m scripts.efficiency.build_derived_efficiency --input-dir /tmp/chiw/eff_test'
 ```
 
 Build only the stacked-J/psi `(pT, |y|)` acceptance and per-object efficiency
@@ -229,7 +234,7 @@ pair-level plots:
 
 ```bash
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 build_derived_efficiency.py \
+  python3 -m scripts.efficiency.build_derived_efficiency \
     --input-dir ../merged_efficiency_output_20260601_01 \
     --output-dir stacked_jpsi_pt_absy_only_YYYYMMDD \
     --plot-scope stacked-jpsi-only --min-plot-total 1'
@@ -237,14 +242,14 @@ bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup
 
 Add `--with-uncertainty-plots` to the command above only when the QA panels with
 Clopper-Pearson uncertainties are needed.
-The default `build_derived_efficiency.py` layout is `both`: acceptance,
+The default `scripts/efficiency/build_derived_efficiency.py` layout is `both`: acceptance,
 conditional, pair-level, and stacked-J/psi plots without uncertainty panels.
 Cumulative plots require `--with-cumulative-plots`.
 
 Rebuild maps from existing merged parquet products:
 
 ```bash
-python3 rebuild_efficiency_maps.py \
+python3 -m scripts.efficiency.rebuild_efficiency_maps \
   --input-dir /path/to/merged \
   --output-dir /path/to/fresh_output \
   --samples JJP_DPS1 JJP_DPS2_CS JJP_DPS2_G JJP_SPS_CS JJP_SPS_G
@@ -271,7 +276,7 @@ Compute the JJP efficiency-corrected yield:
 
 ```bash
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 compute_efficiency_corrected_yield.py \
+  python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
     --data-input ../jjp_data_selected.root \
     --efficiency-dir ../merged_efficiency_output_20260601_01 \
     --correction-mode factorized \
@@ -280,7 +285,7 @@ bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup
 
 # Hybrid mode
 bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh && \
-  python3 compute_efficiency_corrected_yield.py \
+  python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
     --data-input ../jjp_data_selected.root \
     --efficiency-dir ../merged_efficiency_output_20260601_01 \
     --correction-mode hybrid \
@@ -292,11 +297,11 @@ bash -c 'source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup
 
 Prefer small, bounded tests before launching full EOS-scale jobs:
 
-- `python3 test_efficiency_corrections.py`
-- `python3 test_efficiency_schema.py`
-- `python3 test_factorized_maps.py`
-- `python3 test_acceptance_factorization.py`
-- one-file `run_efficiency.py --max-files 1`
+- `python3 -m pytest tests/test_efficiency_corrections.py`
+- `python3 -m pytest tests/test_efficiency_schema.py`
+- `python3 -m pytest tests/test_factorized_maps.py`
+- `python3 -m pytest tests/test_acceptance_factorization.py`
+- one-file `python3 -m scripts.efficiency.run_efficiency --max-files 1`
 
 For plotting or ROOT workflows, validate with a small input or a temporary
 output directory under `/tmp/chiw` before writing large output trees or plot
@@ -344,7 +349,7 @@ Use `mplhep` as the single owner of CMS styling and CMS labels:
   post-processing.  Composite J/ψ candidates may not be pT-ordered; re-order by
   pT before building per-object efficiency maps.
 - Do not overwrite existing merged parquet or ROOT products by default. Scripts
-  such as `rebuild_efficiency_maps.py` are intentionally non-overwriting; prefer
+  such as `scripts/efficiency/rebuild_efficiency_maps.py` are intentionally non-overwriting; prefer
   fresh output directories for regenerated products.
 - Preserve the distinction between data, GEN-matched MC, and efficiency-pipeline
   GEN-level inputs. Selected merged MC is not the same input as raw GEN ntuples

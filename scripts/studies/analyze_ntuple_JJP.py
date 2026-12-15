@@ -16,9 +16,9 @@ J/psi + J/psi + Phi (JJP) Ntuple角度关联分析
 3. 填充直方图并保存
 
 使用方法:
-    python analyze_ntuple_JJP.py -o output_jjp.root
-    python analyze_ntuple_JJP.py -n 10000  # 处理前10000个事件
-    python analyze_ntuple_JJP.py --muon-id soft  # 指定muon ID
+    python3 -m scripts.studies.analyze_ntuple_JJP -o output_jjp.root
+    python3 -m scripts.studies.analyze_ntuple_JJP -n 10000  # 处理前10000个事件
+    python3 -m scripts.studies.analyze_ntuple_JJP --muon-id soft  # 指定muon ID
 """
 
 import ROOT

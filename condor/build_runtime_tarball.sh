@@ -7,7 +7,7 @@
 # everything covered by .gitignore (build outputs, logs, etc.).
 # ==============================================================================
 
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -22,11 +22,15 @@ RUNTIME_TARBALL="${OUTPUT_DIR}/${TARBALL_NAME}"
 cd "$REPO_ROOT"
 
 echo "[INFO] Packaging runtime tarball from: $PWD"
-git ls-files -co --exclude-standard -z \
-    ':!:condor/*.swp' \
-    | tar --null -czf "$RUNTIME_TARBALL" --files-from=-
+# The index still lists locally removed launchers until their deletion is staged.
+git ls-files -co --exclude-standard -z ':!:condor/*.swp' ':!:.agent-handoffs/**' \
+    | while IFS= read -r -d '' path; do
+        if [[ -f "$path" || -L "$path" ]]; then
+            printf '%s\0' "$path"
+        fi
+    done | tar --null -czf "$RUNTIME_TARBALL" --files-from=-
 
-FILES_COUNT="$(git ls-files -co --exclude-standard ':!:condor/*.swp' | wc -l)"
+FILES_COUNT="$(tar -tzf "$RUNTIME_TARBALL" | wc -l)"
 SIZE="$(du -h "$RUNTIME_TARBALL" | cut -f1)"
 
 echo "[INFO] Wrote: $RUNTIME_TARBALL"

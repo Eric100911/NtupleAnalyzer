@@ -86,7 +86,7 @@ def validate_external_source(path, manifest_path):
 def validate_selection_output(path):
     """Independently rerun existing winner and GEN predicates on saved rows."""
     import ROOT
-    from ntuple_pipeline_common import declare_rdf_helpers,MUON_ID_BRANCHES
+    from ntuple_analyzer.pipeline_common import declare_rdf_helpers,MUON_ID_BRANCHES
     from scripts.kinematics.merge_apply_cuts import build_best_index_expr,build_genmatch_expr
     declare_rdf_helpers()
     rdf=ROOT.RDataFrame('selected',str(path)).Define('muon_id_mask',MUON_ID_BRANCHES['soft'])
@@ -101,7 +101,7 @@ def validate_selection_output(path):
 def rebuild_class(sample, files, output_dir, jobs=1):
     import ROOT
     import uproot
-    from ntuple_pipeline_common import (TREE_NAME,MUON_ID_BRANCHES,build_root_string_vector,declare_rdf_helpers,get_dataset_schema,define_selected_columns)
+    from ntuple_analyzer.pipeline_common import (TREE_NAME,MUON_ID_BRANCHES,build_root_string_vector,declare_rdf_helpers,get_dataset_schema,define_selected_columns)
     from scripts.kinematics.merge_apply_cuts import build_best_index_expr,build_genmatch_expr,prepare_snapshot_metadata,apply_snapshot_casts
     if sample not in CLASSES:raise ValueError(sample)
     path=output_dir/f'jjp_mc_{sample.lower()}_selected.root'
