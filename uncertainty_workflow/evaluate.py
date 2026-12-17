@@ -55,6 +55,12 @@ def evaluate_source(source: SystematicSource, results: list[VariationResult]) ->
         delta_up, delta_down, delta_sym = evaluate_envelope(nominal, values)
     elif method == "two_sided":
         delta_up, delta_down, delta_sym = evaluate_two_sided(nominal, values)
+    elif method == "rms" and source.category == "mc_stat" and len(successful) == 1:
+        # The runner has already reduced the toys (or analytic error) to one RMS.
+        uncertainty = successful[0].target_uncertainty
+        if not math.isfinite(uncertainty) or uncertainty < 0:
+            raise ValueError(f"{source.name}: invalid MC statistical uncertainty")
+        delta_up = delta_down = delta_sym = uncertainty
     elif method == "rms":
         delta_up, delta_down, delta_sym = evaluate_rms(nominal, values)
     elif method == "signed_shift":

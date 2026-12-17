@@ -1,14 +1,14 @@
 #!/bin/bash
 # ==============================================================================
-# check_proxy.sh - Check and setup VOMS proxy for T2_CN_Beijing jobs
+# scripts/launchers/check_proxy.sh - Check and setup VOMS proxy for T2_CN_Beijing jobs
 # ==============================================================================
 # This script checks if a valid CMS VOMS proxy exists and copies it to a 
 # persistent location for HTCondor jobs to access.
 #
 # Usage:
-#   ./check_proxy.sh           # Check and copy proxy
-#   ./check_proxy.sh --init    # Initialize new proxy if needed
-#   ./check_proxy.sh --test    # Test XRootD access to T2_CN_Beijing
+#   ./scripts/launchers/check_proxy.sh           # Check and copy proxy
+#   ./scripts/launchers/check_proxy.sh --init    # Initialize new proxy if needed
+#   ./scripts/launchers/check_proxy.sh --test    # Test XRootD access to T2_CN_Beijing
 # ==============================================================================
 
 set -e

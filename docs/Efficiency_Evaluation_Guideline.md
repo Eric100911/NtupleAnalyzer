@@ -327,8 +327,8 @@ from those cumulative counts before computing corrected yields.
 
 ```bash
 source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
-python3 rebuild_efficiency_maps.py --input-dir /path/to/merged --output-dir /path/to/fresh_cumulative
-python3 build_derived_efficiency.py --input-dir /path/to/fresh_cumulative --plot-scope stacked-jpsi-only
+python3 -m scripts.efficiency.rebuild_efficiency_maps --input-dir /path/to/merged --output-dir /path/to/fresh_cumulative
+python3 -m scripts.efficiency.build_derived_efficiency --input-dir /path/to/fresh_cumulative --plot-scope stacked-jpsi-only
 python3 -m efficiency_workflow.build_factorized_maps --input-dir /path/to/fresh_cumulative \
   --samples JJP_DPS1 JJP_DPS2_CS JJP_DPS2_G JJP_SPS_CS JJP_SPS_G
 ```
@@ -459,7 +459,7 @@ For composite φ candidates (`Phi_K_1_*` / `Phi_K_2_*`), the inline
 
 All efficiency input manifests live in `configs/efficiency/manifests/*.manifest.json`
 (one per sample) in the versioned format accepted by
-`run_efficiency.py --input-file-manifest` / `prepare_efficiency_shards.py`
+`python3 -m scripts.efficiency.run_efficiency --input-file-manifest` / `scripts/efficiency/prepare_efficiency_shards.py`
 (via `load_efficiency_file_manifest`). Each manifest carries per-file
 `total_entries` and `retained_candidate_events` — the reconstruction + selection
 pass statistic, defined as an event with at least one `Pri` candidate satisfying
@@ -485,7 +485,7 @@ available.
 New production stores ntuples as `<sample>/JOB000000_BLOCK0000XX/`
 (intermediate: MiniAOD + processing manifest, no ntuple) and
 `<sample>/JOB000000_MERGE0000XX/` (output: `output_ntuple.root` +
-`output_MINIAOD.root` + merge/split manifests). `prepare_efficiency_shards.py`'s
+`output_MINIAOD.root` + merge/split manifests). `scripts/efficiency/prepare_efficiency_shards.py`'s
 `discover_sample_files()` only keeps integer-named job directories, so it does
 **not** discover this layout — always feed these samples via
 `--input-file-manifest`. Each `merge_manifest_*.json` records `actual_events`,

@@ -18,8 +18,8 @@ import sys
 
 import ROOT
 
-from merge_apply_cuts import OUTPUT_TREE, build_genmatch_expr
-from ntuple_pipeline_common import (
+from scripts.kinematics.merge_apply_cuts import OUTPUT_TREE, build_genmatch_expr
+from ntuple_analyzer.pipeline_common import (
     build_root_string_vector,
     declare_rdf_helpers,
     default_merged_output,

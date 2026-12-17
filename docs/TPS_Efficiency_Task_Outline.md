@@ -103,7 +103,7 @@ The helper can:
 - read the existing three-column text inventory;
 - normalize cceos XRootD URLs;
 - reject duplicate files and invalid counts;
-- create a JSON manifest accepted by run_efficiency.py;
+- create a JSON manifest accepted by `python3 -m scripts.efficiency.run_efficiency`;
 - retain per-file total entries and retained candidate-event counts.
 
 Fallback processing now refuses to produce an incomplete efficiency sample if any input file fails.

@@ -33,7 +33,7 @@ NOMINAL_MASSES = (3.0969, 3.0969, 1.01946)
 OBJECTS = ("Jpsi_1", "Jpsi_2", "Phi")
 KEYS = ["sample", "source_file", "entry"]
 SELECTION = {
-    "implementation": "ntuple_pipeline_common.declare_rdf_helpers: BestCandIndexJJP; PassSelectedJJPGenMatch AFTER best candidate",
+    "implementation": "ntuple_analyzer.pipeline_common.declare_rdf_helpers: BestCandIndexJJP; PassSelectedJJPGenMatch AFTER best candidate",
     "muon_id": "muIsPatSoftMuon", "jpsi_mass_window": [2.9, 3.3],
     "phi_mass_window": [.99, 1.07], "jpsi_pt_strict_min": 6.,
     "jpsi_abs_y_strict_max": 2.5, "phi_pt_strict_min": 4.,
@@ -126,7 +126,7 @@ def source_inventory(raw_root, max_files=None):
 def extract_sample(name, inventory, seed):
     """Run the production data-like selector and selected-candidate GEN matcher."""
     import ROOT
-    from ntuple_pipeline_common import declare_rdf_helpers
+    from ntuple_analyzer.pipeline_common import declare_rdf_helpers
     from scripts.kinematics.merge_apply_cuts import build_best_index_expr, build_genmatch_expr
     declare_rdf_helpers()
     if ROOT.IsImplicitMTEnabled():
@@ -185,7 +185,7 @@ def build_selected_cache(product_index, selected_root, output, seed, resume=Fals
     taken from the product index's input_events column.
     """
     import ROOT
-    from ntuple_pipeline_common import declare_rdf_helpers
+    from ntuple_analyzer.pipeline_common import declare_rdf_helpers
     from scripts.kinematics.merge_apply_cuts import build_best_index_expr, build_genmatch_expr
 
     product_index = Path(product_index)

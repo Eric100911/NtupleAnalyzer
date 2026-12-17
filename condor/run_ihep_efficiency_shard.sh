@@ -82,8 +82,8 @@ export XDG_CACHE_HOME="$WORK_DIR/xdg_cache"
 mkdir -p "$MPLCONFIGDIR" "$PYTHONPYCACHEPREFIX" "$XDG_CACHE_HOME"
 tar -xzf "$RUNTIME_TARBALL" -C "$WORK_DIR"
 RUNTIME_DIR="$WORK_DIR"
-if [[ ! -f "$RUNTIME_DIR/run_efficiency.py" || ! -f "$RUNTIME_DIR/$EFFICIENCY_CONFIG" ]]; then
-    echo "Runtime tarball lacks run_efficiency.py or the strict config" >&2
+if [[ ! -f "$RUNTIME_DIR/scripts/efficiency/run_efficiency.py" || ! -f "$RUNTIME_DIR/$EFFICIENCY_CONFIG" ]]; then
+    echo "Runtime tarball lacks scripts/efficiency/run_efficiency.py or the strict config" >&2
     exit 1
 fi
 cd "$RUNTIME_DIR"
@@ -111,7 +111,7 @@ set -eo pipefail
 cd "$RUNTIME_DIR"
 export X509_USER_PROXY="$PROXY_PATH"
 source "$LCG_VIEW/setup.sh"
-python3 run_efficiency.py \\
+python3 -m scripts.efficiency.run_efficiency \\
     --input-file-manifest "$MANIFEST" --samples "$SAMPLE" --output-dir "$ATTEMPT_DIR" \\
     --remote-access-mode direct --efficiency-backend vectorized --tree-path auto \\
     --efficiency-config "$EFFICIENCY_CONFIG" --config-policy strict --skip-plots \\

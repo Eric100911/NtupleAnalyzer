@@ -27,7 +27,7 @@ import mplhep as hep
 import numpy as np
 import uproot
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     CHANNEL_CONFIGS,
     default_plot_dir,
     default_weighted_output,
@@ -467,7 +467,9 @@ def main():
     ensure_dir(output_dir)
 
     apply_cms_style()
-    tree = uproot.open(input_file)[INPUT_TREE]
+    # Use uproot's local reader for local files and retain protocol discovery for URLs.
+    options = {"handler": uproot.source.file.MultithreadedFileSource} if "://" not in input_file else {}
+    tree = uproot.open(input_file, **options)[INPUT_TREE]
     columns = discover_plot_columns(tree)
 
     for branch in columns:

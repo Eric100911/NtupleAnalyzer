@@ -27,9 +27,9 @@ import numpy as np
 import ROOT
 import uproot
 
-import fit_splot as fit_core
-import plot_vertex_cut_pileup_study as vertex_core
-from ntuple_pipeline_common import (
+from scripts.kinematics import fit_splot as fit_core
+from scripts.studies import plot_vertex_cut_pileup_study as vertex_core
+from ntuple_analyzer.pipeline_common import (
     OUTPUT_BASE,
     default_merged_output,
     default_plot_dir,

@@ -2,7 +2,7 @@
 # Run J/psi + J/psi + Upsilon(1S) MC ntuple analysis.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+cd "$SCRIPT_DIR/../.." || exit 1
 
 MAX_EVENTS=-1
 JPSI_MUON_ID="soft"
@@ -134,7 +134,7 @@ Upsilon mass spectrum: ${UPS_MASS_BINS} bins, [${UPS_MASS_MIN}, ${UPS_MASS_MAX}]
 EOF
 
 echo "Running analysis..."
-CMD=(python3 analyze_ntuple_JJY.py -n "$MAX_EVENTS" --jpsi-muon-id "$JPSI_MUON_ID" --ups-muon-id "$UPS_MUON_ID" -i "$INPUT_DIR" -o "$OUTPUT" -j "$JOBS" --jpsi-mass-bins "$JPSI_MASS_BINS" --jpsi-mass-min "$JPSI_MASS_MIN" --jpsi-mass-max "$JPSI_MASS_MAX" --ups-mass-bins "$UPS_MASS_BINS" --ups-mass-min "$UPS_MASS_MIN" --ups-mass-max "$UPS_MASS_MAX")
+CMD=(python3 -m scripts.studies.analyze_ntuple_JJY -n "$MAX_EVENTS" --jpsi-muon-id "$JPSI_MUON_ID" --ups-muon-id "$UPS_MUON_ID" -i "$INPUT_DIR" -o "$OUTPUT" -j "$JOBS" --jpsi-mass-bins "$JPSI_MASS_BINS" --jpsi-mass-min "$JPSI_MASS_MIN" --jpsi-mass-max "$JPSI_MASS_MAX" --ups-mass-bins "$UPS_MASS_BINS" --ups-mass-min "$UPS_MASS_MIN" --ups-mass-max "$UPS_MASS_MAX")
 "${CMD[@]}"
 STATUS=$?
 
@@ -145,7 +145,7 @@ fi
 
 echo "Creating plots..."
 mkdir -p "$PLOT_DIR"
-python3 plot_ntuple_results.py -i "$OUTPUT" -o "$PLOT_DIR" -p JJY
+python3 -m scripts.studies.plot_ntuple_results -i "$OUTPUT" -o "$PLOT_DIR" -p JJY
 EXIT_PLOT=$?
 
 if [[ $EXIT_PLOT -ne 0 ]]; then

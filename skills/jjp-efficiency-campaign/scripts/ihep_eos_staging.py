@@ -465,7 +465,7 @@ def fetch_plan(plan: dict[str, Any], output: Path) -> dict[str, Any]:
             "authorization_required": True, "plan_sha256": plan["plan_sha256"],
             "source_url": final_staged_manifest_url(plan), "output": str(output),
             "expected_manifest_id": plan["staged_manifest"]["manifest_id"],
-            "next_consumer": "prepare_efficiency_shards.py --input-file-manifest"}
+            "next_consumer": "python3 -m scripts.efficiency.prepare_efficiency_shards --input-file-manifest"}
 
 
 def fetch_staged_manifest(plan: dict[str, Any], output: Path, *, fetch: bool, authorization_id: str | None) -> dict[str, Any]:

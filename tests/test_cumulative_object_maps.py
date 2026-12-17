@@ -158,5 +158,5 @@ def test_rebuild_preserves_binning_and_configuration(tmp_path):
         rebuild_efficiency_maps_for_sample(source, dest)
     # Old counts cannot feed the cumulative plot bundle without regeneration.
     counts.drop(columns="selection_semantics").to_parquet(source / "efficiency_maps.parquet")
-    with pytest.raises(ValueError, match="rebuild_efficiency_maps.py"):
+    with pytest.raises(ValueError, match="scripts.efficiency.rebuild_efficiency_maps"):
         build_derived_sample_products(source, tmp_path / "legacy_derived")

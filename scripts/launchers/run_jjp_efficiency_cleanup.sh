@@ -1,12 +1,12 @@
 #!/bin/bash
 # ==============================================================================
-# run_jjp_efficiency_cleanup.sh - Remove shard directories after validated merge
+# scripts/launchers/run_jjp_efficiency_cleanup.sh - Remove shard directories after validated merge
 # ==============================================================================
 # Runs inside run_wrapper.sh on a Condor worker node after the post-processing
 # job succeeds. Validates that the merged output exists before removing shards.
 #
 # Usage:
-#   run_jjp_efficiency_cleanup.sh SAMPLE SHARDS_DIR MERGED_DIR
+#   scripts/launchers/run_jjp_efficiency_cleanup.sh SAMPLE SHARDS_DIR MERGED_DIR
 # ==============================================================================
 
 set -e

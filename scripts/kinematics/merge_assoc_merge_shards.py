@@ -20,8 +20,8 @@ from typing import Any
 
 import ROOT
 
-from merge_apply_cuts import OUTPUT_TREE
-from ntuple_pipeline_common import ensure_parent_dir
+from scripts.kinematics.merge_apply_cuts import OUTPUT_TREE
+from ntuple_analyzer.pipeline_common import ensure_parent_dir
 
 
 def read_json(path: Path) -> Any:

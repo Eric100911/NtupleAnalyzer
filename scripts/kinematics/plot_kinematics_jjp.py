@@ -30,12 +30,12 @@ import mplhep as hep
 import numpy as np
 import uproot
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     CHANNEL_CONFIGS,
     OUTPUT_BASE,
     ensure_dir,
 )
-from plot_weighted_distributions import (
+from scripts.kinematics.plot_weighted_distributions import (
     CORRELATION_DPHI_EDGES,
     CORRELATION_DY_EDGES,
     INPUT_TREE,
@@ -433,7 +433,7 @@ def load_branch_data(tree, branch: str, weight_branch: str = "signal_sw"):
 
 def _title_from_branch(branch: str) -> str:
     """Return a human-readable title for a kinematic branch (for plot annotation)."""
-    from plot_weighted_distributions import split_branch_name
+    from scripts.kinematics.plot_weighted_distributions import split_branch_name
 
     particle, quantity = split_branch_name(branch)
     obj = particle_label(particle) if particle else None
@@ -659,7 +659,7 @@ def run_splot_on_data(input_path: str, output_path: str, jobs: int = 4) -> None:
         "-j", str(jobs),
     ]
     try:
-        import fit_splot
+        from scripts.kinematics import fit_splot
         rc = fit_splot.main()
         if rc is not None and rc != 0:
             raise RuntimeError(f"sPlot fit returned exit code {rc}")

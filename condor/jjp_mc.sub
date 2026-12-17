@@ -20,7 +20,7 @@ MAX_EVENTS = -1
 MUON_ID = soft
 
 # Arguments passed to run_wrapper.sh
-arguments = "run_jjp_mc_ntuple.sh -m $(MODE) -j $(JOBS) -n $(MAX_EVENTS) --muon-id $(MUON_ID)"
+arguments = "merge --channel JJP --dataset mc --sample $(MODE) -j $(JOBS) -n $(MAX_EVENTS) --muon-id $(MUON_ID)"
 
 # Log files
 log_dir = logs/jjp_mc

@@ -175,7 +175,7 @@ stacked_jpsi_acceptance_maps.parquet: fiducial acceptance
 stacked_jpsi_efficiency_maps.parquet: muonRECO, muonID, dimuon
 ```
 
-When only these plots are needed, use `build_derived_efficiency.py
+When only these plots are needed, use `python3 -m scripts.efficiency.build_derived_efficiency
 --plot-scope stacked-jpsi-only` to skip cumulative, conditional, pair-level, and
 systematics plots.
 
@@ -187,31 +187,31 @@ opt-in via `--with-cumulative-plots` and `--with-uncertainty-plots`.
 The correction workflow is:
 
 ```bash
-python3 rebuild_efficiency_maps.py \
+python3 -m scripts.efficiency.rebuild_efficiency_maps \
   --input-dir <merged_efficiency_dir> \
   --output-dir <fresh_rebuilt_dir> \
   --samples JJP_DPS1 JJP_DPS2_CS JJP_DPS2_G JJP_SPS_CS JJP_SPS_G
 
-python3 build_derived_efficiency.py --input-dir <fresh_rebuilt_dir>
+python3 -m scripts.efficiency.build_derived_efficiency --input-dir <fresh_rebuilt_dir>
 
 python3 -m efficiency_workflow.build_factorized_maps \
   --input-dir <fresh_rebuilt_dir> \
   --samples JJP_DPS1 JJP_DPS2_CS JJP_DPS2_G JJP_SPS_CS JJP_SPS_G
 
-python3 compute_efficiency_corrected_yield.py \
+python3 -m scripts.efficiency.compute_efficiency_corrected_yield \
   --data-input <jjp_data_selected.root> \
   --efficiency-dir <fresh_rebuilt_dir> \
   --plot-dir <yield_plot_dir> \
   --corrected-root <jjp_data_effcorr_selected.root> \
   -o <yield_summary.json>
 
-python3 fit_splot.py \
+python3 -m scripts.kinematics.fit_splot \
   --channel JJP --dataset data \
   -i <jjp_data_effcorr_selected.root> \
   -o <jjp_data_effcorr_splot.root> \
   --effcorr-weight-branch effcorr_weight
 
-python3 plot_weighted_distributions.py \
+python3 -m scripts.kinematics.plot_weighted_distributions \
   --channel JJP --dataset data \
   -i <jjp_data_effcorr_splot.root> \
   -o <effcorr_splot_dynamics> \

@@ -28,6 +28,18 @@ The `maps` stage similarly copies acceptance products before calling
 `build_factorized_maps`. `efficiency.correction_mode: hybrid` additionally
 builds post-acceptance 5D maps. Existing source directories are never modified.
 
+For the downstream map build after a verified shard merge, set
+`inputs.efficiency_products` to the directory containing the sample bundles.
+Set `efficiency.derived_plots: true` to also render the derived plots under
+`stages/acceptance/plots/`. The default skips rendering. Hybrid mode builds
+both the factorized maps and the post-acceptance 5D maps.
+
+```bash
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+make CONFIG=configs/analysis/jjp_efficiency.example.yaml TARGET=maps plan
+make CONFIG=configs/analysis/jjp_efficiency.example.yaml maps
+```
+
 The default `correct` mode is six-class normalization. Supply an accepted
 `inputs.fit_results` JSON, or use the current run's `fit/fit_result.json`, and
 an explicit `efficiency.bridge` JSON. Fit artifacts must contain `status:

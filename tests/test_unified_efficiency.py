@@ -124,7 +124,7 @@ def test_legacy_yield_fit_numerical_gate(monkeypatch, status, quality, edm, erro
     from efficiency_workflow.yield_correction import run_weighted_yield_fit
     result = types.SimpleNamespace(status=lambda: status, covQual=lambda: quality, edm=lambda: edm)
     module = types.SimpleNamespace(run_jjp_fit=lambda *a, **k: {'fit_result': result, 'yield': 10., 'yield_err': error, 'fit_nll': 5., 'n_events': 20})
-    monkeypatch.setitem(sys.modules, 'fit_splot', module)
+    monkeypatch.setitem(sys.modules, 'scripts.kinematics.fit_splot', module)
     if accepted:
         assert run_weighted_yield_fit('unused.root') == (10., 1., 5., 20)
     else:

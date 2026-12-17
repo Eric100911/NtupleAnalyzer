@@ -1513,7 +1513,7 @@ def define_selected_columns(rdf, schema: DatasetSchema):
     for out_name, in_name in schema.selected_branch_map:
         in_name = branch_overrides.get(in_name, in_name)
         target = f"sel_{out_name}"
-        if out_name.endswith("_Idx"):
+        if out_name.endswith(("_Idx", "_RecoKaonTrackIdx")):
             rdf = rdf.Define(target, f"TakeAtInt({in_name}, bestCandIdx)")
         else:
             rdf = rdf.Define(target, f"TakeAt({in_name}, bestCandIdx)")

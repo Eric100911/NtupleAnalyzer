@@ -1,7 +1,7 @@
 #!/bin/bash
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+cd "$SCRIPT_DIR/../.." || exit 1
 
 CHANNEL=""
 DATASET=""
@@ -60,4 +60,4 @@ else
     ARGS+=(--jpsi-muon-id "$JPSI_MUON_ID" --ups-muon-id "$UPS_MUON_ID")
 fi
 
-./run_assoc_merge.sh "${ARGS[@]}"
+python3 -m scripts.kinematics.merge_apply_cuts "${ARGS[@]}"

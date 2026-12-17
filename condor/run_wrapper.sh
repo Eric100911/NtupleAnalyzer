@@ -5,7 +5,7 @@
 # This wrapper sets up the LCG Python/ROOT environment and runs the analysis script.
 #
 # Usage (from HTCondor):
-#   arguments = "run_jyp_mc_ntuple.sh -m DPS_1 -j 8"
+#   arguments = "merge --channel JYP --dataset mc --sample DPS_1 -j 8"
 # ==============================================================================
 
 set -e
@@ -20,7 +20,7 @@ LCG_VIEW="${LCG_VIEW:-/cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt
 # Parse wrapper arguments
 ANALYSIS_SCRIPT="$1"
 shift
-SCRIPT_ARGS="$@"
+SCRIPT_ARGS=("$@")
 
 echo "=============================================="
 echo "HTCondor Job Wrapper"
@@ -31,7 +31,7 @@ echo "Working dir: $(pwd)"
 echo "Analyzer dir: $ANALYZER_DIR"
 echo "LCG view: $LCG_VIEW"
 echo "Script: $ANALYSIS_SCRIPT"
-echo "Args: $SCRIPT_ARGS"
+echo "Args: ${SCRIPT_ARGS[*]}"
 echo "=============================================="
 
 # ==============================================================================
@@ -106,11 +106,11 @@ echo ""
 echo "[INFO] Running analysis script..."
 cd "$ANALYZER_DIR"
 
-# Make script executable if needed
-chmod +x "$ANALYSIS_SCRIPT"
-
-# Run the script with arguments
-./"$ANALYSIS_SCRIPT" $SCRIPT_ARGS
+if [[ "$ANALYSIS_SCRIPT" == merge ]]; then
+    python3 -m scripts.kinematics.merge_apply_cuts "${SCRIPT_ARGS[@]}"
+else
+    bash "./$ANALYSIS_SCRIPT" "${SCRIPT_ARGS[@]}"
+fi
 EXIT_CODE=$?
 
 echo ""

@@ -17,7 +17,7 @@ import uproot
 from scripts.kinematics.merge_apply_cuts import (
     ROOT, TREE_NAME, apply_snapshot_casts, configure_rdf, prepare_snapshot_metadata,
 )
-from ntuple_pipeline_common import build_root_string_vector, declare_rdf_helpers, get_dataset_schema
+from ntuple_analyzer.pipeline_common import build_root_string_vector, declare_rdf_helpers, get_dataset_schema
 
 B_FIELDS = ("MC_nSubprocesses", "MC_GenPart_subprocessIdx", "MC_GenPart_subprocessQuality")
 A_FIELD = "MC_GenPart_subprocessIdxByOrder"

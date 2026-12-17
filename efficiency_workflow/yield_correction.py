@@ -606,7 +606,7 @@ def run_weighted_yield_fit(
 ) -> tuple[float, float, float, int]:
     if channel != "JJP":
         raise ValueError("Yield correction currently supports only channel='JJP'")
-    from fit_splot import run_jjp_fit
+    from scripts.kinematics.fit_splot import run_jjp_fit
 
     payload = run_jjp_fit(
         input_file,

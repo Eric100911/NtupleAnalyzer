@@ -13,8 +13,8 @@ Ntuple分析结果绘图脚本
 绘制JJP和JYP角度关联分析的结果图
 
 使用方法:
-    python plot_ntuple_results.py -i output.root -o plots/ -p JJP
-    python plot_ntuple_results.py -i output.root -o plots/ -p JYP
+    python3 -m scripts.studies.plot_ntuple_results -i output.root -o plots/ -p JJP
+    python3 -m scripts.studies.plot_ntuple_results -i output.root -o plots/ -p JYP
 """
 
 import ROOT

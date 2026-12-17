@@ -105,7 +105,7 @@ def copy_remote_file(source: str, destination: Path, copy_tool: str, retries: in
 
 
 def worker_script_path() -> Path:
-    return Path(__file__).resolve().parents[1] / "run_efficiency.py"
+    return Path(__file__).resolve().parents[1] / "scripts/efficiency/run_efficiency.py"
 
 
 def run_efficiency_worker(spec_path: Path) -> None:

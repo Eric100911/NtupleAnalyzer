@@ -254,7 +254,7 @@ submit_job() {
 
     if [ "$ANALYSIS_TYPE" = "jjp_efficiency" ]; then
         local EFF_FILES_PER_JOB="${FILES_PER_JOB:-10}"
-        local PREPARE_CMD=("../prepare_efficiency_shards.py" "--samples" "$SAMPLE" "--files-per-job" "$EFF_FILES_PER_JOB" "--output-dir" "$OUTPUT_DIR")
+        local PREPARE_CMD=(python3 "../scripts/efficiency/prepare_efficiency_shards.py" "--samples" "$SAMPLE" "--files-per-job" "$EFF_FILES_PER_JOB" "--output-dir" "$OUTPUT_DIR")
         [ -n "$INPUT_FILE_MANIFEST" ] && PREPARE_CMD+=("--input-file-manifest" "$INPUT_FILE_MANIFEST")
         [ -n "$MAX_EVENTS" ] && msg_warn "--max-events is ignored for jjp_efficiency; use --max-files"
         if [ -n "$MODE" ]; then
@@ -299,7 +299,7 @@ submit_job() {
 
     if [ "$ANALYSIS_TYPE" = "jjp_efficiency_dag" ]; then
         local EFF_FILES_PER_JOB="${FILES_PER_JOB:-10}"
-        local PREPARE_CMD=("../prepare_efficiency_shards.py" "--samples" "$SAMPLE" "--files-per-job" "$EFF_FILES_PER_JOB" "--output-dir" "$OUTPUT_DIR")
+        local PREPARE_CMD=(python3 "../scripts/efficiency/prepare_efficiency_shards.py" "--samples" "$SAMPLE" "--files-per-job" "$EFF_FILES_PER_JOB" "--output-dir" "$OUTPUT_DIR")
         [ -n "$INPUT_FILE_MANIFEST" ] && PREPARE_CMD+=("--input-file-manifest" "$INPUT_FILE_MANIFEST")
         if [ -n "$MAX_FILES" ]; then
             PREPARE_CMD+=("--max-files" "$MAX_FILES")
@@ -445,7 +445,7 @@ submit_job() {
             fi
 
             local PREPARE_CMD=(
-                "../prepare_assoc_merge_shards.py"
+                python3 "../scripts/kinematics/prepare_assoc_merge_shards.py"
                 --channel "$ASSOC_CHANNEL"
                 --dataset "$ASSOC_DATASET"
                 "${SAMPLE_ARG[@]}"

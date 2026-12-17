@@ -9,7 +9,7 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
-from ntuple_pipeline_common import ensure_parent_dir
+from ntuple_analyzer.pipeline_common import ensure_parent_dir
 
 
 DEFAULT_EFFICIENCY_STEP = "Pri_assocPVPass"

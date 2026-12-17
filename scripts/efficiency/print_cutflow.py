@@ -15,7 +15,7 @@ efficiencies, following the convention:
 
 Usage:
     source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
-    python3 print_cutflow.py --input-dir <merged_output_dir> [--sample SAMPLE] [--format table|latex|csv]
+    python3 -m scripts.efficiency.print_cutflow --input-dir <merged_output_dir> [--sample SAMPLE] [--format table|latex|csv]
 """
 
 from __future__ import annotations

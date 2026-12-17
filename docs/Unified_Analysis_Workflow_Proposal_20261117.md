@@ -20,13 +20,13 @@ products, rather than interchangeable versions of one fit.
 
 | Area | Existing entry point / shared implementation | Integration status |
 |---|---|---|
-| Data selection, mass fit, sPlot | Root-level compatibility launchers; `scripts/kinematics/`; `ntuple_pipeline_common.py` | Existing framework; shared candidate selection is also used by classifier extraction |
+| Data selection, mass fit, sPlot | `scripts/kinematics/`; `ntuple_analyzer/pipeline_common.py` | Existing framework; shared candidate selection is also used by classifier extraction |
 | Full-correlation XGBoost | `scripts/templates/train_full_correlation_xgboost.py` | Uses shared selection; owns its own extraction/cache, maps, training, tuning and output conventions |
 | Classifier diagnostics | `plot_full_correlation_validation.py`, `plot_full_correlation_classification_metrics.py` | Can use saved predictions/metrics; separate CLIs and partly script-local imports |
 | Joint mass/response inference | `scripts/templates/run_mass_classifier_workflow.py` | Reuses the original mass components through `response_mass_fit.py` → `scripts.kinematics.fit_splot.build_jjp_mass_components` |
 | Observable validation | `mass_classifier_observables.py`, `prepare_meeting_observable_plots.py` | Reusable extraction and rendering, but fit orchestration/report assembly remain separate |
 | Latest fixed-mixture data comparison | `subprocess_efficiency_derived_20261108/mass_classifier_fixed_mixture_comparison_20261116/*driver.py` | Important common-normalization/continuation logic still lives in result directories |
-| Acceptance / efficiency | `run_efficiency.py`, `efficiency_workflow/cli_efficiency.py`, rebuild/merge/derived/factorized-map scripts | Established configurable pipeline; not a dependency of classifier training |
+| Acceptance / efficiency | `scripts/efficiency/run_efficiency.py`, `efficiency_workflow/cli_efficiency.py`, rebuild/merge/derived/factorized-map scripts | Established configurable pipeline; not a dependency of classifier training |
 | Efficiency + validation execution | `scripts/efficiency/plot_validation.py` → `Makefile.validation` | Real Make graph already exists for seven validation groups; no train/response-fit targets |
 | Six-source correction / cross sections | `mass_classifier_normalization.py`, `run_normalization()` | Explicit arrays/config adapter exists; does not automatically consume the production efficiency-map products |
 | Meeting bundles | `meeting_report_20261112`, `meeting_report_fixed_counts_20261112` | Portable snapshots containing copied code; not the canonical runtime implementation |

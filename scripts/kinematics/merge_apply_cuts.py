@@ -13,6 +13,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 
 import argparse
+from dataclasses import replace
 import json
 import os
 import shutil
@@ -24,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import ROOT
 
-from ntuple_pipeline_common import (
+from ntuple_analyzer.pipeline_common import (
     TREE_NAME,
     MUON_ID_BRANCHES,
     build_root_string_vector,
@@ -34,7 +35,6 @@ from ntuple_pipeline_common import (
     discover_root_files,
     ensure_parent_dir,
     get_dataset_schema,
-    get_tree_branches,
     normalize_channel,
     normalize_dataset,
     normalize_sample,
@@ -118,7 +118,9 @@ def build_best_index_expr(schema_key: str) -> str:
     )
 
 
-def configure_rdf(schema, files, args, *, raw_entry_column=None, tree_name=TREE_NAME):
+def configure_rdf(schema, files, args, *, raw_entry_column=None, tree_name=None):
+    if tree_name is None:
+        tree_name = getattr(args, "tree_path", TREE_NAME)
     rdf = ROOT.RDataFrame(tree_name, build_root_string_vector(files))
 
     if args.max_events > 0:
@@ -230,36 +232,50 @@ def remove_paths(paths) -> None:
             os.remove(path)
 
 
-def inspect_branch_types(file_name: str, tree_name: str):
-    root_file = ROOT.TFile.Open(file_name)
-    if not root_file or root_file.IsZombie():
-        raise RuntimeError(f"Failed to open {file_name} for branch inspection")
-    tree = root_file.Get(tree_name)
-    if tree is None:
-        root_file.Close()
-        raise RuntimeError(f"Tree {tree_name} not found in {file_name}")
-
-    branch_types = {}
-    for branch in tree.GetListOfBranches():
-        branch_name = branch.GetName()
-        for leaf in branch.GetListOfLeaves():
-            branch_types[branch_name] = leaf.GetTypeName().replace("std::", "").replace(" ", "")
-            break
-    root_file.Close()
-    return branch_types
+def _snapshot_columns(tree, schema):
+    branches = tree.GetListOfBranches()
+    names = [b.GetName() for b in branches]
+    columns = list(dict.fromkeys(names + selected_extra_columns(schema)))
+    casts = {}
+    for branch in branches:
+        leaf = branch.GetListOfLeaves().First()
+        type_name = (branch.GetClassName() or (leaf.GetTypeName() if leaf else ""))
+        type_name = type_name.replace("std::", "").replace(" ", "")
+        if type_name in SNAPSHOT_TYPE_CAST_MAP:
+            casts[branch.GetName()] = SNAPSHOT_TYPE_CAST_MAP[type_name]
+    return columns, casts
 
 
 def prepare_snapshot_metadata(sample_file: str, schema, *, tree_name=TREE_NAME):
-    """Determine the snapshot columns and the types to explicitly write."""
-    original_branches = get_tree_branches(sample_file, tree_name)
-    snapshot_columns = list(dict.fromkeys(original_branches + selected_extra_columns(schema)))
-    branch_types = inspect_branch_types(sample_file, tree_name)
-    cast_map = {
-        name: SNAPSHOT_TYPE_CAST_MAP[type_name]
-        for name, type_name in branch_types.items()
-        if name in snapshot_columns and type_name in SNAPSHOT_TYPE_CAST_MAP
-    }
-    return snapshot_columns, cast_map
+    """Use an explicit schema for the independent MC provenance rebuild."""
+    with ROOT.TFile.Open(sample_file) as root:
+        return _snapshot_columns(root.Get(tree_name), schema)
+
+
+def _kaon_index(name):
+    if name in ("Phi_K_1_Idx", "Phi_K_2_Idx"):
+        return name.replace("_Idx", "_RecoKaonTrackIdx")
+    return name
+
+
+def _prepare_merge(sample_file: str, schema):
+    """Determine the snapshot column list and type-cast map for unsupported branch types."""
+    with ROOT.TFile.Open(sample_file) as root:
+        tree_path = "X_data" if root.Get("X_data") else TREE_NAME
+        tree = root.Get(tree_path)
+        if not tree:
+            raise ValueError(f"Missing X_data or {TREE_NAME} in {sample_file}")
+        # Preserve the index domain in the selected branch names for newer ntuples.
+        if schema.channel == "JJP" and all(
+            tree.GetBranch(f"Phi_K_{i}_RecoKaonTrackIdx") for i in (1, 2)
+        ):
+            aliases = tuple(
+                (_kaon_index(out), _kaon_index(src)) for out, src in schema.selected_branch_map
+                if _kaon_index(out) != out
+            )
+            schema = replace(schema, selected_branch_map=schema.selected_branch_map + aliases)
+        columns, casts = _snapshot_columns(tree, schema)
+    return schema, tree_path, columns, casts
 
 
 def apply_snapshot_casts(rdf, cast_map):
@@ -293,7 +309,7 @@ def load_file_manifest(path: str) -> list[str]:
 def run_merge_once(schema, files, args, output_file: str, snapshot_columns, cast_map):
     """Run a single RDataFrame merge pass over the input files with selections and snapshot."""
     start = time.time()
-    rdf_all = ROOT.RDataFrame(TREE_NAME, build_root_string_vector(files))
+    rdf_all = ROOT.RDataFrame(args.tree_path, build_root_string_vector(files))
     if args.max_events > 0:
         rdf_all = rdf_all.Range(args.max_events)
     total_action = rdf_all.Count()
@@ -364,7 +380,7 @@ def process_with_local_staging(schema, remote_files, args, output_file: str):
             staged_inputs = stage_remote_batch(batch_remote_files, batch_index, stage_root, copy_jobs, start_idx)
             try:
                 if snapshot_columns is None or cast_map is None:
-                    snapshot_columns, cast_map = prepare_snapshot_metadata(staged_inputs[0], schema)
+                    schema, args.tree_path, snapshot_columns, cast_map = _prepare_merge(staged_inputs[0], schema)
                 chunk_output = os.path.join(stage_root, f"chunk_{batch_index:04d}.root")
                 result = run_merge_once(schema, staged_inputs, args, chunk_output, snapshot_columns, cast_map)
                 total_events += result["total"]
@@ -451,7 +467,7 @@ def main():
     snapshot_columns = None
     cast_map = None
     if not stage_remote:
-        snapshot_columns, cast_map = prepare_snapshot_metadata(files[0], schema)
+        schema, args.tree_path, snapshot_columns, cast_map = _prepare_merge(files[0], schema)
 
     ROOT.gROOT.SetBatch(True)
     if args.jobs > 1:

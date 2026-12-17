@@ -60,7 +60,7 @@ MERGE_ARGS=(--sample "$SAMPLE" --shards-dir "$SHARDS_DIR" --output-dir "$MERGE_C
 if [[ -n "$FORMAL_MANIFEST" ]]; then
     MERGE_ARGS+=(--formal-manifest "$FORMAL_MANIFEST" --formal-shards-dir "$FORMAL_SHARDS_DIR")
 fi
-python3 merge_efficiency_shards.py "${MERGE_ARGS[@]}"
+python3 -m scripts.efficiency.merge_efficiency_shards "${MERGE_ARGS[@]}"
 
 if [[ ! -d "$EXPECTED_BUNDLE" || ! -f "$EXPECTED_BUNDLE/sample_manifest.json" ]]; then
     echo "Merge did not produce the expected sample bundle: $EXPECTED_BUNDLE" >&2

@@ -52,7 +52,7 @@ source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
 
 Start with the existing three-component benchmark, DPS1, DPS2_CS, and SPS_CS.
 The six-component hypothesis follows the JJP sample definitions in
-`ntuple_pipeline_common.py`: **DPS1, DPS2_CS, DPS2_G, SPS_CS, SPS_G, TPS**.
+`ntuple_analyzer/pipeline_common.py`: **DPS1, DPS2_CS, DPS2_G, SPS_CS, SPS_G, TPS**.
 Inventory the selected GEN-matched RECO files and usable event counts for all
 six before scheduling that study. The existence of a sample configuration does
 not establish that its selected sample has sufficient statistics.
