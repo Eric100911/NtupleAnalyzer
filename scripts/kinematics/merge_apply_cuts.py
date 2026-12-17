@@ -118,11 +118,14 @@ def build_best_index_expr(schema_key: str) -> str:
     )
 
 
-def configure_rdf(schema, files, args):
-    rdf = ROOT.RDataFrame(TREE_NAME, build_root_string_vector(files))
+def configure_rdf(schema, files, args, *, raw_entry_column=None, tree_name=TREE_NAME):
+    rdf = ROOT.RDataFrame(tree_name, build_root_string_vector(files))
 
     if args.max_events > 0:
         rdf = rdf.Range(args.max_events)
+
+    if raw_entry_column is not None:
+        rdf = rdf.Define(raw_entry_column, "rdfentry_")
 
     if schema.channel == "JJP":
         mask_branch = MUON_ID_BRANCHES[args.muon_id]
@@ -246,11 +249,11 @@ def inspect_branch_types(file_name: str, tree_name: str):
     return branch_types
 
 
-def prepare_snapshot_metadata(sample_file: str, schema):
+def prepare_snapshot_metadata(sample_file: str, schema, *, tree_name=TREE_NAME):
     """Determine the snapshot columns and the types to explicitly write."""
-    original_branches = get_tree_branches(sample_file, TREE_NAME)
+    original_branches = get_tree_branches(sample_file, tree_name)
     snapshot_columns = list(dict.fromkeys(original_branches + selected_extra_columns(schema)))
-    branch_types = inspect_branch_types(sample_file, TREE_NAME)
+    branch_types = inspect_branch_types(sample_file, tree_name)
     cast_map = {
         name: SNAPSHOT_TYPE_CAST_MAP[type_name]
         for name, type_name in branch_types.items()

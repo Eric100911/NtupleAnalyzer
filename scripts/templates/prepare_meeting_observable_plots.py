@@ -196,7 +196,8 @@ def replot_source(source,output):
                     'extraction_kind':metadata['extraction_kind']}
         result=plot_signal_mixture(output,extraction,arrays['Nc'],arrays['VNc'],arrays['T'],
             template_covariance=arrays['VT'],joint_prediction_covariance=arrays['VP'],
-            observable=source.name,simulation=metadata.get('sample_kind')=='toy')
+            observable=source.name,simulation=metadata.get('sample_kind')=='toy',
+            show_gof=metadata.get('show_gof',False))
     return result
 
 

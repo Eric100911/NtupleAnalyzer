@@ -175,6 +175,156 @@ def extract_sample(name, inventory, seed):
                    "partitions": frame.groupby("partition").size().to_dict()}
 
 
+def build_selected_cache(product_index, selected_root, output, seed, resume=False):
+    """Build the ordinary feature cache from preselected legacy selected trees.
+
+    The selected producer has already applied the data-like best-candidate
+    selector and, for MC, the selected-candidate truth match. We rerun both on
+    the retained raw candidate vectors and require the stored candidate index
+    to agree. Rejected source events cannot be recovered, so class exposure is
+    taken from the product index's input_events column.
+    """
+    import ROOT
+    from ntuple_pipeline_common import declare_rdf_helpers
+    from scripts.kinematics.merge_apply_cuts import build_best_index_expr, build_genmatch_expr
+
+    product_index = Path(product_index)
+    selected_root = Path(selected_root)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=resume)
+    if any(output.iterdir()) and not resume:
+        raise FileExistsError(f"Selected feature output is not empty: {output}")
+    inventory = {name: [] for name in CLASS_ORDER}
+    exposure = {name: 0 for name in CLASS_ORDER}
+    seen_paths = set()
+    with product_index.open(newline="") as stream:
+        for row in csv.DictReader(stream, delimiter="\t"):
+            if row.get("stage") != "selection":
+                continue
+            sample = row["campaign"]
+            if not sample.startswith("JJP_"):
+                raise ValueError(f"Unexpected classifier sample name: {sample}")
+            name = sample.removeprefix("JJP_")
+            if name not in inventory:
+                raise ValueError(f"Unknown subprocess in selected product index: {sample}")
+            relative = Path(row["file"])
+            if relative.is_absolute() or ".." in relative.parts or relative in seen_paths:
+                raise ValueError(f"Invalid or duplicate selected product path: {relative}")
+            seen_paths.add(relative)
+            path = selected_root / relative
+            if not path.is_file() or path.stat().st_size != int(row["payload_bytes"]):
+                raise ValueError(f"Missing or size-mismatched selected ROOT: {path}")
+            with ROOT.TFile.Open(str(path)) as root_file:
+                tree = root_file.Get("selected")
+                if not tree:
+                    raise ValueError(f"Missing selected tree: {path}")
+                entries = int(tree.GetEntries())
+            inventory[name].append({"path": str(path.resolve()), "tree": "selected",
+                                    "entries": entries, "bytes": path.stat().st_size,
+                                    "input_events": int(row["input_events"])})
+            exposure[name] += int(row["input_events"])
+    if any(not rows for rows in inventory.values()):
+        raise ValueError("Selected MC input must contain every class in CLASS_ORDER")
+    if any(value <= 0 for value in exposure.values()):
+        raise ValueError("Selected MC input exposure must be positive for all classes")
+
+    declare_rdf_helpers()
+    if ROOT.IsImplicitMTEnabled():
+        ROOT.DisableImplicitMT()
+    provenance = {
+        "selected_root_dir": str(selected_root.resolve()),
+        "product_index": str(product_index.resolve()),
+        "product_index_sha256": hashlib.sha256(product_index.read_bytes()).hexdigest(),
+        "selection_contract": "legacy_selected_preselected",
+        "selection": SELECTION,
+        "selection_verification": "rerun BestCandIndexJJP and PassSelectedJJPGenMatch; require recomputed candidate index to equal stored bestCandIdx",
+        "feature_names": FEATURE_NAMES,
+        "nominal_feature_masses": NOMINAL_MASSES,
+        "split": "fresh deterministic blake2b event-key partition; no old study split reused",
+        "seed": seed,
+        "genWeight": 1,
+        "exposure_events_from_product_index": exposure,
+        "complete": False,
+        "samples": {},
+    }
+    manifest_path = output / "source_manifest.json"
+    if manifest_path.exists():
+        previous = json.loads(manifest_path.read_text())
+        for key in ("selected_root_dir", "product_index", "selection_contract", "seed", "exposure_events_from_product_index"):
+            if previous.get(key) != provenance[key]:
+                raise ValueError("Resume selected input inventory/selection/seed changed")
+        if previous.get("product_index_sha256", provenance["product_index_sha256"]) != provenance["product_index_sha256"]:
+            raise ValueError("Resume selected product index changed")
+    write_json(manifest_path, provenance)
+    frames = []
+    best_index_expr = build_best_index_expr("JJP_mc")
+    genmatch_expr = build_genmatch_expr("JJP_mc")
+    for name in CLASS_ORDER:
+        paths = ROOT.std.vector("string")()
+        for item in inventory[name]:
+            paths.push_back(item["path"])
+        rdf = ROOT.RDataFrame("selected", paths)
+        rdf = rdf.Define("fc_global_entry", "static_cast<ULong64_t>(rdfentry_)")
+        rdf = rdf.Define("fc_recorded_bestCandIdx", "bestCandIdx")
+        rdf = rdf.Define("muon_id_mask", "muIsPatSoftMuon")
+        rdf = rdf.Define("fc_recomputed_bestCandIdx", best_index_expr)
+        selected = rdf.Filter("fc_recomputed_bestCandIdx >= 0", "data_like_best_candidate")
+        selected = selected.Filter("fc_recomputed_bestCandIdx == fc_recorded_bestCandIdx", "stored_best_candidate_matches")
+        before_match = selected.Count()
+        selected = selected.Filter(genmatch_expr, "selected_candidate_GEN_match")
+        columns = ["fc_global_entry", "fc_recomputed_bestCandIdx", "runNum", "lumiNum", "evtNum"]
+        for obj in OBJECTS:
+            for field in ("px", "py", "pz", "mass", "pt"):
+                column = f"fc_{obj}_{field}"
+                selected = selected.Define(column, f"{obj}_{field}.at(fc_recomputed_bestCandIdx)")
+                columns.append(column)
+        arrays = selected.AsNumpy(columns)
+        global_entry = np.asarray(arrays["fc_global_entry"], dtype=np.int64)
+        sizes = np.array([item["entries"] for item in inventory[name]], dtype=np.int64)
+        offsets = np.r_[0, np.cumsum(sizes)]
+        files = np.searchsorted(offsets[1:], global_entry, side="right")
+        if np.any(files >= len(inventory[name])):
+            raise ValueError(f"RDataFrame entry outside selected source inventory for {name}")
+        momentum = np.stack([np.column_stack([arrays[f"fc_{obj}_{field}"] for field in ("px", "py", "pz")]) for obj in OBJECTS], axis=1)
+        masses = np.column_stack([arrays[f"fc_{obj}_mass"] for obj in OBJECTS])
+        frame = feature_frame(momentum, masses)
+        stored_pt = np.column_stack([arrays[f"fc_{obj}_pt"] for obj in OBJECTS])
+        if not np.allclose(stored_pt, np.hypot(momentum[:, :, 0], momentum[:, :, 1]), rtol=2e-5, atol=2e-5):
+            raise ValueError(f"Stored candidate pT differs from px/py-derived pT for {name}")
+        frame["sample"] = name
+        frame["label"] = CLASS_ORDER.index(name)
+        frame["source_file"] = [inventory[name][i]["path"] for i in files]
+        frame["entry"] = global_entry - offsets[files]
+        frame["candidate_index"] = np.asarray(arrays["fc_recomputed_bestCandIdx"], dtype=np.int64)
+        frame["run"] = np.asarray(arrays["runNum"], dtype=np.uint64)
+        frame["lumi"] = np.asarray(arrays["lumiNum"], dtype=np.uint64)
+        frame["event"] = np.asarray(arrays["evtNum"], dtype=np.uint64)
+        frame["partition"] = [partition_for(name, source, entry, seed) for source, entry in zip(frame.source_file, frame.entry)]
+        frame["gen_weight"] = 1.
+        frame["input_weight"] = 1_000_000 / exposure[name]
+        if frame.duplicated(KEYS).any():
+            raise ValueError(f"Duplicate selected event identities for {name}")
+        if not np.isfinite(frame.loc[:, list(FEATURE_NAMES)].to_numpy(float)).all():
+            raise ValueError(f"Nonfinite selected classifier features for {name}")
+        frame.to_parquet(output / f"{name}_features.parquet", index=False)
+        summary = {"files": len(inventory[name]), "selected_tree_entries": int(sizes.sum()),
+                   "source_input_events": exposure[name], "candidate_indices_verified": int(before_match.GetValue()),
+                   "selected_GEN_matched": int(len(frame)), "partitions": frame.groupby("partition").size().to_dict(),
+                   "complete": True}
+        provenance["samples"][name] = summary
+        write_json(manifest_path, provenance)
+        print(f"EXTRACTED_SELECTED {name}: {summary}", flush=True)
+        frames.append(frame)
+    frame = pd.concat(frames, ignore_index=True)
+    if frame.duplicated(KEYS).any():
+        raise ValueError("Duplicate selected event identities across subprocesses")
+    frame.to_parquet(output / "full_features.parquet", index=False)
+    frame.to_parquet(output / "mc_phi_features.parquet", index=False)
+    provenance["complete"] = True
+    write_json(manifest_path, provenance)
+    return frame
+
+
 def build_cache(raw_root, output, seed, max_files=None, resume=False):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=resume)
@@ -405,6 +555,8 @@ def train_variant(frame, output, *, seed=20261109, n_estimators=1200, depths=(2,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-root", type=Path)
+    parser.add_argument("--selected-product-index", type=Path, help="product-index.tsv for selected ROOT products with retained candidate/match arrays")
+    parser.add_argument("--selected-root-dir", type=Path, help="Root containing the relative paths listed in --selected-product-index")
     parser.add_argument("--feature-cache", type=Path, help="New full_features.parquet generated ONLY by this ROOT extractor")
     parser.add_argument('--frozen-study-dir',type=Path,help='Reuse complete selected cache/splits and frozen phi weights from an existing full-correlation study; no extraction or map refit')
     parser.add_argument('--exclude-features',nargs='+',default=[],help='Exclude actual trained features; phi_y is already absent and is not a valid exclusion')
@@ -419,9 +571,12 @@ def main():
     parser.add_argument("--n-estimators", type=int, default=1200)
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
-    if sum(x is not None for x in (args.raw_root,args.feature_cache,args.frozen_study_dir))!=1:
-        parser.error('Choose exactly one of --raw-root, --feature-cache, --frozen-study-dir')
-    features=selected_features(args.exclude_features,args.features)
+    selected_mode = args.selected_product_index is not None or args.selected_root_dir is not None
+    if selected_mode and (args.selected_product_index is None or args.selected_root_dir is None):
+        parser.error('--selected-product-index and --selected-root-dir must be supplied together')
+    if sum(x is not None for x in (args.raw_root,args.feature_cache,args.frozen_study_dir))+int(selected_mode)!=1:
+        parser.error('Choose exactly one input mode: raw ROOT, selected product index/root dir, feature cache, or frozen study')
+    features = selected_features(args.exclude_features, args.features)
     if args.jobs < 1 or args.n_estimators < 1 or (args.max_files is not None and args.max_files < 1):
         parser.error("jobs/estimators/max-files must be positive")
     args.output_dir.mkdir(parents=True, exist_ok=args.resume_extraction)
@@ -438,7 +593,11 @@ def main():
         write_json(args.output_dir/'study_summary.json',metrics)
         (args.output_dir/'README.md').write_text('# Frozen-input feature-subset study\n\nTrained features in order: '+', '.join(features)+'\n\nOriginal selection, event splits, frozen phi maps and exposure/class weights retained. Phi_y remains reweighting metadata only.\n\nBaseline: phi_reweighted_native; common-population views compare original input_weight. No permutation calculations.\n\nSource: '+str(args.frozen_study_dir.resolve())+'\n')
         return
-    if args.feature_cache:
+    if selected_mode:
+        frame = build_selected_cache(args.selected_product_index, args.selected_root_dir,
+                                     args.output_dir / "inputs", args.seed,
+                                     resume=args.resume_extraction)
+    elif args.feature_cache:
         manifest_path = args.feature_cache.parent / "source_manifest.json"
         provenance = json.loads(manifest_path.read_text())
         if not provenance.get("complete") or tuple(provenance["feature_names"]) != FEATURE_NAMES or provenance["selection"] != SELECTION:
@@ -453,6 +612,12 @@ def main():
     inputs.mkdir(exist_ok=True)
     if args.feature_cache:
         frame.to_parquet(inputs / "mc_phi_features.parquet", index=False)
+        frame.to_parquet(inputs / "full_features.parquet", index=False)
+        write_json(args.output_dir / "frozen_input_reference.json", {
+            "study": str(args.output_dir.resolve()),
+            "source_cache": str(args.feature_cache.resolve()),
+            "selection_contract": "feature_cache_provenance",
+        })
     target = data_target(args.data)
     target.to_parquet(inputs / "data_phi_target.parquet", index=False)
     phi, maps, report = build_weights(frame, target)

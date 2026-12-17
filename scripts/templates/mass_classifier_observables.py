@@ -78,7 +78,8 @@ def extract_observable_distribution(values,edges,*,masses=None,fit_function=None
 def plot_signal_mixture(output_dir,extraction,class_yields,class_covariance,templates,*,
                         template_covariance=None,cross_covariance=None,
                         joint_prediction_covariance=None,observable='observable',profile_intervals=None,
-                        min_prediction=1.,allow_unreliable=False,axis_label=None,simulation=False,signal_upper_limits=None):
+                        min_prediction=1.,allow_unreliable=False,axis_label=None,simulation=False,signal_upper_limits=None,
+                        show_gof=False):
     """T is Bx6; template covariance is 6xBxB, conditional independent of Nc.
 
     A supplied joint_prediction_covariance replaces delta-method prediction V.
@@ -143,6 +144,8 @@ def plot_signal_mixture(output_dir,extraction,class_yields,class_covariance,temp
         result['residual_quadratic_scope']='descriptive; no calibrated p-value or significance'
     limits=signal_upper_limits if signal_upper_limits is not None else extraction.get('signal_upper_limits')
     if limits is not None: result['signal_upper_limits']=limits
+    if show_gof:
+        result['show_gof']=True
     validate_plot_axes(result,resolve_plot_settings(result,observable))
     output.mkdir(parents=True,exist_ok=False)
     _render_signal_mixture(output,result)
@@ -301,6 +304,16 @@ def _render_signal_mixture(output, result):
     if 'y_min' in limits or 'y_max' in limits: ax.set_ylim(bottom=limits.get('y_min'),top=limits.get('y_max'))
     ax.set_ylabel(result['y_axis_label'])
     ax.legend(fontsize=10,loc='upper left',bbox_to_anchor=(1.02,1),frameon=False,borderaxespad=0)
+    if result.get('show_gof'):
+        diagnostic=summarize_signal_mixture(result)['chi2_diagnostic']
+        result['chi2_diagnostic']=diagnostic
+        value=diagnostic['chi2']
+        label_chi2=(f'$\\chi^2$ = {value:.2f}\nndof = {diagnostic["ndof"]} (rank)'
+                    if value is not None else r'$\chi^2$ / ndof unavailable')
+        covariance_caption=('Residual covariance' if diagnostic['cross_covariance_available']
+                            else '$V_Y+V_P$\nShared-data term omitted')
+        ax.text(1.02,.48,f'{label_chi2}\n{covariance_caption}\nDescriptive',
+                transform=ax.transAxes,va='top',fontsize=10)
     hep.cms.label(result.get('cms_caption','Work In Progress'),ax=ax,loc=0,data=not result.get('simulation',False),rlabel='')
     fig.subplots_adjust(left=.13,right=.70,bottom=.12,top=.9,hspace=.08)
     output=Path(output)
@@ -352,6 +365,7 @@ def summarize_signal_mixture(result):
     sub=covariance[np.ix_(valid,valid)]
     diagnostics={'rank':0,'dimension':int(valid.sum()),'positive_semidefinite':False,'finite':bool(np.isfinite(sub).all())}
     quadratic=None
+    diagnostic_quadratic=None
     if sub.size and diagnostics['finite']:
         symmetric=np.allclose(sub,sub.T,atol=1e-10,rtol=1e-8)
         eigen=np.linalg.eigvalsh((sub+sub.T)/2)
@@ -361,8 +375,13 @@ def summarize_signal_mixture(result):
         diagnostics.update(rank=rank,positive_semidefinite=psd,symmetric=bool(symmetric),
                            minimum_eigenvalue=float(eigen.min()),tolerance=float(tolerance),
                            full_rank=rank==len(sub))
-        if available and psd and symmetric:
-            quadratic=float(delta[valid]@np.linalg.pinv(sub,hermitian=True)@delta[valid])
+        if psd and symmetric and rank:
+            eigen, vectors = np.linalg.eigh((sub+sub.T)/2)
+            supported = eigen > tolerance
+            coordinates = vectors[:,supported].T @ delta[valid]
+            diagnostic_quadratic = float(np.sum(coordinates**2/eigen[supported]))
+            if available:
+                quadratic = diagnostic_quadratic
     formal=available and diagnostics.get('full_rank',False) and diagnostics['positive_semidefinite']
     return {'signal_total':float(y.sum()),'prediction_total':float(p.sum()),
             'residuals':delta.tolist(),'standardized_residuals':[float(x) if np.isfinite(x) else None for x in z],
@@ -372,6 +391,10 @@ def summarize_signal_mixture(result):
             'cross_covariance_available':available,'covariance_diagnostics':diagnostics,
             'standardization_scope':'full residual covariance VY+VP-C-C.T' if available else 'conditional descriptive VY+VP; cross covariance unavailable',
             'residual_quadratic':quadratic,'quadratic_scope':'descriptive only; no calibrated p-value',
+            'chi2_diagnostic':{'chi2':diagnostic_quadratic,'ndof':diagnostics['rank'] if diagnostic_quadratic is not None else None,
+                               'ndof_definition':'Rank of covariance on retained bins; descriptive dimension, not calibrated fit degrees of freedom',
+                               'cross_covariance_available':available,'included_bins':np.flatnonzero(valid).tolist(),
+                               'covariance':'VY+VP-C-C.T' if available else 'VY+VP', 'p_value':None},
             'formal_gof_available':False,'full_rank_residual_covariance_available':bool(formal),
             'p_value':None,'significance_available':False,
             'mass_fit_reliable':result.get('mass_fit_reliable',True)}

@@ -221,3 +221,27 @@ New fine bins require independent mass-bin fits with saved event/template inputs
 and their acceptance/covariance checks. No saved `pt_j1phi`/`pt_j2phi` data
 extractions exist. Changing display limits or dividing saved bins cannot produce
 those measurements. Exact unrounded edges remain in each saved JSON.
+
+## Selected ROOT input and DPS1 source diagnostics
+
+`scripts.templates.train_full_correlation_xgboost` accepts an archived JJP
+selected product index with `--selected-product-index` and `--selected-root-dir`.
+The adapter reruns the original best-candidate and GEN-match checks and uses
+`input_events` from the index for source exposure. Pass `--extract-only` to
+write the feature cache, or `--exclude-features phi_pt` to choose the 21-input
+configuration for training. The usual feature defaults apply across input modes.
+
+Run DPS1 source diagnostics with the LCG 109a environment.
+
+```bash
+source /cvmfs/sft.cern.ch/lcg/views/LCG_109a/x86_64-el9-gcc13-opt/setup.sh
+python3 -m scripts.kinematics.select_dps1_association \
+  --inputs dps1-raw-files.txt --output-dir dps1-selected-check
+```
+
+The input list contains one raw DPS1 ROOT path per line. The command applies
+the existing JJP selection, then writes `selected` trees by association and
+CSV ledgers with original event and candidate keys. A confirmed source shared
+by the phi and leading or subleading reconstructed J/psi yields `DPS1_L` or
+`DPS1_S`, respectively. The legacy schema and unresolved associations enter
+`unknown`. The association columns serve as label metadata.
